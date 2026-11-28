@@ -774,6 +774,29 @@ describe("#899: time breakdown chart on the zinvoices sheet", () => {
     expect(html).toContain("Sep 8: 7h tracked");
   });
 
+  test("#1551: weekly buckets start on Monday even in UTC+13", () => {
+    const rows = Array.from({ length: 45 }, (_, i) => {
+      const day = addDays("2026-11-02", i);
+      return { day, start_time: `${day}T09:00:00`, end_time: `${day}T10:00:00` };
+    });
+    const db45 = {
+      query: (sql: string) =>
+        sql.includes("time_entries")
+          ? { get: () => null, all: () => rows, run: () => ({}) }
+          : stubQuery(),
+    } as unknown as Database;
+    const prevTz = process.env.TZ;
+    process.env.TZ = "Pacific/Auckland";
+    try {
+      const html = views([], { db: db45 }).invoiceSheet(detailInv("sent", null) as any);
+      expect(html).toContain("Wk of Nov 2");
+      expect(html).toContain("Wk of Nov 23");
+      expect(html).not.toContain("Wk of Nov 22");
+    } finally {
+      if (prevTz === undefined) delete process.env.TZ; else process.env.TZ = prevTz;
+    }
+  });
+
   test("sheet shows no chart when no time entries are linked", () => {
     const html = views([]).invoiceSheet(detailInv("sent", null) as any);
     expect(html).not.toContain("Time breakdown");

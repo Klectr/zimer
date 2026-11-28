@@ -5,7 +5,7 @@
 import { entryDay } from "../lib/wall.ts";
 import { INVOICE_ZONE } from "../lib/domain.ts";
 import type { Database, Statement } from "bun:sqlite";
-import { addDays, daysBetween, durationSeconds, esc, fmtDur, money, round2, shortDateRange, shortDateRangeYear, shortYmd, clientTermsDescription, termsDays, termsKey, todayStr } from "../lib/format.ts";
+import { addDays, daysBetween, durationSeconds, esc, fmtDur, money, round2, shortDateRange, shortDateRangeYear, shortYmd, clientTermsDescription, termsDays, termsKey, todayStr, utcWeekday } from "../lib/format.ts";
 import { icon } from "../lib/icons.ts";
 import { staticUrl } from "../lib/static-assets.ts";
 import { getMeta } from "../db.ts";
@@ -423,9 +423,8 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
     if (days.length > 40) {
       const wk = new Map<string, number>();
       const mondayOf = (ymd: string) => {
-        const d = new Date(ymd + "T12:00:00");
-        d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-        return d.toISOString().slice(0, 10);
+        const [y, m, d] = ymd.split("-").map(Number);
+        return addDays(ymd, -((utcWeekday(y, m, d) + 6) % 7));
       };
       for (const d of days) {
         const wk0 = mondayOf(d.date);
