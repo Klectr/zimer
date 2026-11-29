@@ -160,6 +160,16 @@ db.exec(`DROP TABLE IF EXISTS recurring_schedules;`);
   }
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_public_token ON invoices(public_token)");
   db.exec("CREATE INDEX IF NOT EXISTS idx_entries_invoice ON time_entries(invoice_id)");
+  /* #996: the remaining hot-path indexes from the perf audit — projects by
+     client (unbilled-entries joins, client delete), the invoice list's
+     ordering, the Stripe webhook's payment-link match, the running-timer
+     lookup that runs on every app page (partial: only open entries), and
+     description suggestions (group + latest-first). */
+  db.exec("CREATE INDEX IF NOT EXISTS idx_projects_client ON projects(client_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_invoices_issue ON invoices(issue_date, id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_invoices_plink ON invoices(stripe_payment_link_id)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_entries_running ON time_entries(start_time) WHERE end_time IS NULL");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_entries_desc ON time_entries(description, start_time)");
   /* Issue #293: payment terms become a fixed option list. Migrate existing
      free-text values to enum keys. Idempotent — reruns only touch values
      that still aren't keys. */

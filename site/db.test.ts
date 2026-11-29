@@ -77,6 +77,32 @@ describe("entries-by-invoice index (slice of #996)", () => {
   });
 });
 
+describe("hot-path indexes (slice of #996)", () => {
+  const NAMES = ["idx_projects_client", "idx_invoices_issue", "idx_invoices_plink", "idx_entries_running", "idx_entries_desc"];
+  test("all five indexes exist on a fresh DB", () => {
+    const { db } = createDb(mkdtempSync(join(tmpdir(), "tk-db-")));
+    const rows = db.query("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[];
+    for (const n of NAMES) expect(rows.map((r) => r.name)).toContain(n);
+  });
+
+  test("createDbAt (the hosted tenant path) carries the same indexes", () => {
+    const { db } = createDbAt(join(mkdtempSync(join(tmpdir(), "tk-db-")), "tenant.db"));
+    const rows = db.query("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[];
+    for (const n of NAMES) expect(rows.map((r) => r.name)).toContain(n);
+  });
+
+  test("the audited queries plan through their indexes", () => {
+    const { db } = createDb(mkdtempSync(join(tmpdir(), "tk-db-")));
+    const plan = (sql: string, ...args: any[]) =>
+      (db.query(`EXPLAIN QUERY PLAN ${sql}`).all(...args) as { detail: string }[]).map((r) => r.detail).join(" ");
+    expect(plan("SELECT * FROM projects WHERE client_id = ?", 1)).toContain("idx_projects_client");
+    expect(plan("SELECT * FROM invoices ORDER BY issue_date DESC, id DESC")).toContain("idx_invoices_issue");
+    expect(plan("SELECT id FROM invoices WHERE stripe_payment_link_id = ?", "plink_x")).toContain("idx_invoices_plink");
+    expect(plan("SELECT * FROM time_entries WHERE end_time IS NULL ORDER BY start_time DESC LIMIT 1")).toContain("idx_entries_running");
+    expect(plan("SELECT description, MAX(start_time) FROM time_entries GROUP BY description")).toContain("idx_entries_desc");
+  });
+});
+
 describe("sqlite busy timeout (#1319, slice of #996)", () => {
   test("tenant DB is created with a 5000ms busy timeout", () => {
     const { db } = createDb(mkdtempSync(join(tmpdir(), "tk-db-")));
