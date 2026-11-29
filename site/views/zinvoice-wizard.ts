@@ -21,6 +21,10 @@ export function lineItemsHeadRow(): string {
     `<th scope="col" class="num">Amount</th></tr>`;
 }
 
+export function wizardLineItemsHeadRow(): string {
+  return lineItemsHeadRow().replace("<tr>", '<tr><th scope="col"><span class="ui-sr-only">Include</span></th>');
+}
+
 /** An info line (icon + sentence) inside a wizard step. */
 export function formInfo(text: string): string {
   return `<div class="form-info">${icon("info")}<p>${esc(text)}</p></div>`;
@@ -69,7 +73,8 @@ export interface WizardLine {
 function wizardLineRow(l: WizardLine, i: number): string {
   return `
         <tr>
-          <td>${checkboxField({ id: `inc-${i}`, label: `Include ${l.description}`, bare: true, checked: true })}<span class="inv-cell-dates">${esc(l.dateLabel ?? "")}</span><input type="hidden" name="g${i}_date_from" value="${esc(l.dateFrom ?? "")}"><input type="hidden" name="g${i}_date_to" value="${esc(l.dateTo ?? "")}"></td>
+          <td>${checkboxField({ id: `inc-${i}`, label: `Include ${l.description}`, bare: true, checked: true })}</td>
+          <td><span class="inv-cell-dates">${esc(l.dateLabel ?? "")}</span><input type="hidden" name="g${i}_date_from" value="${esc(l.dateFrom ?? "")}"><input type="hidden" name="g${i}_date_to" value="${esc(l.dateTo ?? "")}"></td>
           <td><input type="text" name="g${i}_desc" value="${esc(l.description)}" class="cell-input" aria-label="Item description"></td>
           <td><input type="number" name="g${i}_hours" value="${esc(String(l.hours))}" min="0" step="0.01" class="cell-input num" aria-label="Hours"></td>
           <td><input type="number" name="g${i}_rate" value="${esc(String(l.rate))}" min="0" step="0.01" class="cell-input num" aria-label="Rate"></td>
@@ -99,7 +104,7 @@ export function wizardLinesSection(o: WizardLinesOptions): string {
         ${intro}
         <input type="hidden" name="groups" value="${lines.length}">
         <div class="table-wrap"><table class="ui-table inv-lines-edit">
-          <thead>${lineItemsHeadRow()}</thead>
+          <thead>${wizardLineItemsHeadRow()}</thead>
           <tbody>${lines.map(wizardLineRow).join("")}</tbody>
         </table></div>
         <div class="row">${button({ label: "Add manual line", icon: "add", variant: "ghost", attrs: "data-add-item" })}</div>${foot}` });
@@ -298,7 +303,7 @@ export const ZINVOICE_WIZARD_SCRIPT = `<script>(function(){
           if(t&&t.id==='inv-issue') deriveDue();
           if(t&&t.type==='checkbox'&&t.closest&&t.closest('#invoice-step2')){
             var tr=t.closest('tr');
-            if(tr) tr.querySelectorAll('input').forEach(function(inp){ if(inp!==t) inp.disabled=!t.checked; });
+            if(tr){ tr.classList.toggle('is-excluded',!t.checked); tr.querySelectorAll('input').forEach(function(inp){ if(inp!==t) inp.disabled=!t.checked; }); }
             recompute();
           }
         });
@@ -318,8 +323,8 @@ export const ZINVOICE_WIZARD_SCRIPT = `<script>(function(){
           var i=parseInt(groups.value,10)||0;
           var tr=document.createElement('tr');
           tr.innerHTML=
-            '<td><label class="ui-choice" for="inc-'+i+'"><input class="ui-checkbox" type="checkbox" id="inc-'+i+'" checked aria-label="Include line item"></label>'+
-            '<input type="hidden" name="g'+i+'_date_from" value="">'+
+            '<td><label class="ui-choice" for="inc-'+i+'"><input class="ui-checkbox" type="checkbox" id="inc-'+i+'" checked aria-label="Include line item"></label></td>'+
+            '<td><input type="hidden" name="g'+i+'_date_from" value="">'+
             '<input type="hidden" name="g'+i+'_date_to" value=""></td>'+
             '<td><input type="text" name="g'+i+'_desc" class="cell-input" aria-label="Item description"></td>'+
             '<td><input type="number" name="g'+i+'_hours" min="0" step="0.01" class="cell-input num" aria-label="Hours"></td>'+

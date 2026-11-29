@@ -52,8 +52,9 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
   } = deps;
 
   /* #526: both line-item tables (the new-invoice preview and the rendered
-     sheet) share one header row — scope="col" lets screen readers announce
-     the column ("Hours", "Rate", "Amount") for each numeric cell. */
+     sheet) share one header row — the wizard's derives from it with a
+     leading Include column (#1556) — scope="col" lets screen readers
+     announce the column ("Hours", "Rate", "Amount") for each numeric cell. */
   const itemHead = lineItemsHeadRow;
 
   /* #300: first-run empty state — a fresh install gets a one-click path to
