@@ -1488,27 +1488,37 @@ describe("weekInner prev-week lookbacks (#991)", () => {
     invoice_number: null, invoice_status: null, billable: 1, tz: null,
   };
   const prev = { ...base, id: 31, start_time: "2026-09-14T15:00:00.000Z", end_time: "2026-09-14T16:00:00.000Z" };
-  const cur = { ...base, id: 32, start_time: "2026-09-21T15:00:00.000Z", end_time: "2026-09-21T16:00:00.000Z" };
-  const rows = [prev, cur];
+  const cur = { ...base, id: 32, start_time: "2026-09-21T15:00:00.000Z", end_time: "2026-09-21T17:00:00.000Z" };
+  const nxt = { ...base, id: 33, start_time: "2026-09-28T15:00:00.000Z", end_time: "2026-09-28T15:30:00.000Z" };
+  const rows = [prev, cur, nxt];
   const inWindow = (a: unknown[]) => rows.filter((e) => e.start_time >= (a[0] as string) && e.start_time < (a[1] as string));
 
-  test("one qRange call for three strips; delta computed from reused rows", () => {
-    let qRangeCalls = 0;
-    const db = {
-      query: (_sql: string) => ({ get: () => ({ n: 1 }), all: (...a: unknown[]) => inWindow(a) }),
-    } as unknown as Database;
-    const views = createCalendarViews({
-      db,
-      qOne: { get: () => ({ n: 1 }), all: () => [] },
-      qRange: { get: () => ({ n: 1 }), all: (...a: unknown[]) => { qRangeCalls++; return inWindow(a).reverse(); } },
-      entrySelect: "SELECT",
-      layout: (_t: string, b: string) => b,
-      projectOptionRows: () => [],
-      weekTargetBar: () => "",
-      calHourPx: 64,
-    } as any);
-    const html = views.weekInner("2026-09-20", "America/Chicago");
-    expect(qRangeCalls).toBe(1);
-    expect(html).toContain('aria-label="0% unchanged vs prev week"');
+  test("one qRange call for three strips; deltas computed from reused rows", () => {
+    setSystemTime(new Date("2026-10-05T17:00:00.000Z"));
+    try {
+      let qRangeCalls = 0;
+      const db = {
+        query: (_sql: string) => ({ get: () => ({ n: 1 }), all: (...a: unknown[]) => inWindow(a) }),
+      } as unknown as Database;
+      const views = createCalendarViews({
+        db,
+        qOne: { get: () => ({ n: 1 }), all: () => [] },
+        qRange: { get: () => ({ n: 1 }), all: (...a: unknown[]) => { qRangeCalls++; return inWindow(a).reverse(); } },
+        entrySelect: "SELECT",
+        layout: (_t: string, b: string) => b,
+        projectOptionRows: () => [],
+        weekTargetBar: () => "",
+        calHourPx: 64,
+      } as any);
+      const html = views.weekInner("2026-09-20", "America/Chicago");
+      expect(qRangeCalls).toBe(1);
+      /* Center: 2h against the previous strip's 1h. Next strip (in its
+         template pane): 30m against the center strip's 2h — a mis-wired
+         reuse of the 1h rows would read 50% down instead of 75%. */
+      expect(html).toContain('aria-label="100% up vs prev week"');
+      expect(html).toContain('aria-label="75% down vs prev week"');
+    } finally {
+      setSystemTime();
+    }
   });
 });
