@@ -30,7 +30,6 @@ const baseDeps = {
   demoBanner: () => "",
   projectOptions: () => "",
   projectOptionRows: () => [],
-  
   dayTargetSecs: () => 8 * 3600, /* #908: per-request getter */
 };
 

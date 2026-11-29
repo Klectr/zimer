@@ -34,7 +34,6 @@ function timerPage(): string {
     demoBanner: () => "",
     projectOptions: () => "",
     projectOptionRows: () => [],
-    
     dayTargetSecs: () => 8 * 3600,
   };
   return createTimerViews(deps as any).dashboardPage();

@@ -45,7 +45,6 @@ function setup(sigOk: boolean) {
     nextInvoiceNumber: () => "INV-0001",
     mintPublicToken: () => "tok",
     stripeLinkFor: async () => ({}),
-    
     revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }),
     freezeInvoiceSnapshots: () => {},
   };

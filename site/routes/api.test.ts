@@ -41,7 +41,6 @@ function setup() {
     nextInvoiceNumber: () => "INV-0001",
     mintPublicToken: () => "tok",
     stripeLinkFor: async () => ({}),
-    
     revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }),
     freezeInvoiceSnapshots: () => {},
   };
@@ -103,7 +102,6 @@ describe("#984: CSRF guard on cookie-authed API mutations", () => {
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }),
       freezeInvoiceSnapshots: () => {},
     } as any;
@@ -177,7 +175,6 @@ describe("GET /api/invoices list projection (#1279)", () => {
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
     const { handleApi } = createApiRouter({
@@ -237,7 +234,6 @@ describe("GET /api/revenue uses the one-pass snapshot (#1367)", () => {
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => { snapshotCalls++; return snapshot; },
       freezeInvoiceSnapshots: () => {},
     };
@@ -292,7 +288,6 @@ describe("invoice detail projection (#1281)", () => {
       },
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
   }
@@ -433,7 +428,6 @@ describe("POST /api/invoices date validation (#1436)", () => {
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
   }
@@ -533,7 +527,6 @@ describe("API rate validation (#1440)", () => {
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
   }
@@ -750,7 +743,6 @@ describe("API name validation (#1456)", () => {
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
   }
@@ -885,7 +877,6 @@ describe("PATCH /api/entries/:id timestamp normalization (#1432)", () => {
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }),
       freezeInvoiceSnapshots: () => {},
     };
@@ -1065,7 +1056,6 @@ describe("timer stop end time (#1452)", () => {
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }),
       freezeInvoiceSnapshots: () => {},
     };
@@ -1100,7 +1090,6 @@ describe("API entry project_id validation (#1458)", () => {
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }),
       freezeInvoiceSnapshots: () => {},
     };
@@ -1212,7 +1201,6 @@ describe("POST /api/invoices client existence (#1468)", () => {
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => `INV-${String(++seq).padStart(4, "0")}`, mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
   }
@@ -1305,7 +1293,6 @@ describe("POST /api/invoices entry_id linkability (#1470)", () => {
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => `INV-${String(++seq).padStart(4, "0")}`, mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
   }
@@ -1382,7 +1369,6 @@ describe("API deletes of missing rows return 404 (#1482)", () => {
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
   }
@@ -1449,7 +1435,6 @@ describe("GET /api/entries range validation (#1494)", () => {
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
-      
       revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
     };
   }

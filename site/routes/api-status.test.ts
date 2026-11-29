@@ -31,7 +31,6 @@ function setup() {
     nextInvoiceNumber: () => "INV-0001",
     mintPublicToken: () => "",
     stripeLinkFor: async () => ({}),
-    
     revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }),
     freezeInvoiceSnapshots: () => {},
   };

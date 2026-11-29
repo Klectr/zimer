@@ -64,7 +64,6 @@ function setupHosted() {
     mintPublicToken: () => "",
     invoicePdfInput: () => ({} as any),
     freezeInvoiceSnapshots: () => {},
-    
     revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }),
   }));
   const getTenant = (req: Request) => {
