@@ -17,6 +17,16 @@ describe("wizard lines table structure (#1556)", () => {
     expect(html).not.toContain('</label><span class="inv-cell-dates">');
   });
 
+  test("a rendered line row has six cells in header order: include, date, description, hours, rate, amount", () => {
+    const html = wizardLinesSection({ lines: [{ description: "Design work", hours: 2, rate: 85, amount: "$170.00", dateFrom: "2026-11-24", dateTo: "2026-11-24", dateLabel: "Nov 24", entryIds: [7] }] });
+    const row = html.slice(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
+    expect(row.match(/<td/g)?.length).toBe(6);
+    const order = ['aria-label="Include Design work"', 'inv-cell-dates', 'name="g0_desc"', 'name="g0_hours"', 'name="g0_rate"', "inv-row-amount"];
+    const idx = order.map((s) => row.indexOf(s));
+    expect(idx.every((n) => n >= 0)).toBe(true);
+    expect([...idx].sort((a, b) => a - b)).toEqual(idx);
+  });
+
   test("unchecking a line marks its row excluded, and manual lines use the same cell split", () => {
     expect(ZINVOICE_WIZARD_SCRIPT).toContain("tr.classList.toggle('is-excluded',!t.checked)");
     expect(ZINVOICE_WIZARD_SCRIPT).toContain('aria-label="Include line item"></label></td>');

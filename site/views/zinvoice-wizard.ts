@@ -22,9 +22,7 @@ export function lineItemsHeadRow(): string {
 }
 
 export function wizardLineItemsHeadRow(): string {
-  return `<tr><th scope="col"><span class="ui-sr-only">Include</span></th><th scope="col">Date</th><th scope="col">Description</th>` +
-    `<th scope="col" class="num">Hours</th><th scope="col" class="num">Rate</th>` +
-    `<th scope="col" class="num">Amount</th></tr>`;
+  return lineItemsHeadRow().replace("<tr>", '<tr><th scope="col"><span class="ui-sr-only">Include</span></th>');
 }
 
 /** An info line (icon + sentence) inside a wizard step. */
