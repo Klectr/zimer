@@ -111,8 +111,7 @@ function apiSetup(accounts: ReturnType<typeof createAccountsDb>, gate: any) {
     getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
     nextInvoiceNumber: () => "INV-0001",
     mintPublicToken: () => "", stripeLinkFor: async () => ({}),
-    revenueTotals: () => null, revenueMonthly: () => [], revenueByClient: () => [],
-    revenueOverdue: () => [], revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
+    revenueSnapshot: () => ({ totals: null, by_month: [], by_client: [], overdue: [] }), freezeInvoiceSnapshots: () => {},
   };
   const { handleApi } = createApiRouter({
     getTenant: (req: Request) =>

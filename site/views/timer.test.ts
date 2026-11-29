@@ -30,10 +30,6 @@ const baseDeps = {
   demoBanner: () => "",
   projectOptions: () => "",
   projectOptionRows: () => [],
-  revenueTotals: () => ({ invoiced: 0, paid: 0, outstanding: 0 }),
-  revenueMonthly: () => [],
-  revenueByClient: () => [],
-  revenueOverdue: () => [],
   dayTargetSecs: () => 8 * 3600, /* #908: per-request getter */
 };
 
