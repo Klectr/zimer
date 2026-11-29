@@ -2010,12 +2010,16 @@ describe("billing period from the wizard (#1350)", () => {
 
   test("invoice the rest reaches back for entries excluded from the last Zinvoice (#1560)", async () => {
     const { db, handleWeb } = setupSend();
-    db.query("INSERT INTO projects (name, client_id) VALUES ('Site', 1)").run();
+    const pid = Number(db.query("INSERT INTO projects (name, client_id) VALUES ('Site', 1)").run().lastInsertRowid);
     /* A finished entry inside the invoiced period that the user unchecked:
        it stays unbilled, so the next range must start on its day, not the
        day after the period end. */
-    db.query("INSERT INTO time_entries (project_id, description, start_time, end_time) VALUES (1, 'Excluded', '2026-11-10T09:00:00.000Z', '2026-11-10T10:00:00.000Z')").run();
+    db.query("INSERT INTO time_entries (project_id, description, start_time, end_time) VALUES (?, 'Excluded', '2026-11-10T09:00:00.000Z', '2026-11-10T10:00:00.000Z')").run(pid);
     await postInvoice(handleWeb, wizardPost());
+    /* Pin the premise: the invoice really stored its period end, so the
+       expectation below can't pass via the no-invoice fallback branch. */
+    const inv = db.query("SELECT period_to FROM invoices WHERE number = 'INV-0016'").get() as any;
+    expect(inv?.period_to).toBe("2026-11-20");
     const { domain } = viewsFor(db);
     expect(domain.clientRestFrom(1)).toBe("2026-11-10");
   });
