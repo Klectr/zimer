@@ -301,7 +301,10 @@ describe("#526: line-item table headers carry scope=col", () => {
     const step2 = views([]).invoiceStep2(previewParams(), { items: [] });
     const sheet = views([]).invoiceSheet(detailInv("sent", null));
     const headOf = (html: string) => html.slice(html.indexOf("<thead>"), html.indexOf("</thead>"));
-    expect(headOf(step2)).toBe(headOf(sheet));
+    // The wizard adds only a leading include-checkbox column; the data columns match.
+    const selectTh = /<th scope="col" class="inv-col-inc">.*?<\/th>/;
+    expect(headOf(step2)).toMatch(selectTh);
+    expect(headOf(step2).replace(selectTh, "")).toBe(headOf(sheet));
   });
 });
 
