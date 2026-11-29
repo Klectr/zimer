@@ -297,11 +297,11 @@ describe("#526: line-item table headers carry scope=col", () => {
     expect(html).not.toContain("<th>Date</th>");
   });
 
-  test("the two tables share one header row — no drift", () => {
+  test("the wizard header row is the shared row plus its leading Include column — no drift (#1556)", () => {
     const step2 = views([]).invoiceStep2(previewParams(), { items: [] });
     const sheet = views([]).invoiceSheet(detailInv("sent", null));
     const headOf = (html: string) => html.slice(html.indexOf("<thead>"), html.indexOf("</thead>"));
-    expect(headOf(step2)).toBe(headOf(sheet));
+    expect(headOf(step2)).toBe(headOf(sheet).replace("<tr>", '<tr><th scope="col"><span class="ui-sr-only">Include</span></th>'));
   });
 });
 
