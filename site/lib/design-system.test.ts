@@ -378,3 +378,17 @@ describe("radius scale (#1215)", () => {
     }
   });
 });
+
+describe("app content column cap (#1555)", () => {
+  test("shell main is capped at the layout token, centered, border-box", () => {
+    expect(css).toContain("--layout-content-max: 1600px;");
+    const main = declarations(ruleBlock(".ui-shell-main > main"));
+    expect(main.get("box-sizing")).toBe("border-box");
+    expect(main.get("width")).toBe("100%");
+    expect(main.get("max-width")).toBe("var(--layout-content-max)");
+    expect(main.get("margin-inline")).toBe("auto");
+  });
+  test("print keeps no cap", () => {
+    expect(css).toContain("main, .ui-shell-main > main { max-width: none; padding: 0; }");
+  });
+});
