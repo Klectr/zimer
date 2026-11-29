@@ -61,6 +61,22 @@ describe("invoice list query (#1293, slice of #992)", () => {
   });
 });
 
+describe("entries-by-invoice index (slice of #996)", () => {
+  test("time_entries(invoice_id) is indexed and the invoice lookup uses it", () => {
+    const { db } = createDb(mkdtempSync(join(tmpdir(), "tk-db-")));
+    const idx = db.query("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_entries_invoice'").get();
+    expect(idx).not.toBeNull();
+    const plan = db.query("EXPLAIN QUERY PLAN SELECT * FROM time_entries WHERE invoice_id = ?").all(1) as { detail: string }[];
+    expect(plan.map((r) => r.detail).join(" ")).toContain("idx_entries_invoice");
+  });
+
+  test("createDbAt (the hosted tenant path) carries the same index", () => {
+    const { db } = createDbAt(join(mkdtempSync(join(tmpdir(), "tk-db-")), "tenant.db"));
+    const idx = db.query("SELECT name FROM sqlite_master WHERE type = 'index' AND name = 'idx_entries_invoice'").get();
+    expect(idx).not.toBeNull();
+  });
+});
+
 describe("sqlite busy timeout (#1319, slice of #996)", () => {
   test("tenant DB is created with a 5000ms busy timeout", () => {
     const { db } = createDb(mkdtempSync(join(tmpdir(), "tk-db-")));

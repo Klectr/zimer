@@ -159,6 +159,7 @@ db.exec(`DROP TABLE IF EXISTS recurring_schedules;`);
     catch { /* column already exists */ }
   }
   db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_invoices_public_token ON invoices(public_token)");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_entries_invoice ON time_entries(invoice_id)");
   /* Issue #293: payment terms become a fixed option list. Migrate existing
      free-text values to enum keys. Idempotent — reruns only touch values
      that still aren't keys. */
