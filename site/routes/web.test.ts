@@ -2007,6 +2007,18 @@ describe("billing period from the wizard (#1350)", () => {
     const { domain } = viewsFor(db);
     expect(domain.clientRestFrom(1)).toBe("2026-11-21");
   });
+
+  test("invoice the rest reaches back for entries excluded from the last Zinvoice (#1560)", async () => {
+    const { db, handleWeb } = setupSend();
+    db.query("INSERT INTO projects (name, client_id) VALUES ('Site', 1)").run();
+    /* A finished entry inside the invoiced period that the user unchecked:
+       it stays unbilled, so the next range must start on its day, not the
+       day after the period end. */
+    db.query("INSERT INTO time_entries (project_id, description, start_time, end_time) VALUES (1, 'Excluded', '2026-11-10T09:00:00.000Z', '2026-11-10T10:00:00.000Z')").run();
+    await postInvoice(handleWeb, wizardPost());
+    const { domain } = viewsFor(db);
+    expect(domain.clientRestFrom(1)).toBe("2026-11-10");
+  });
 });
 
 /** Marking sent / paid from the browser stamps the user's local day. */
