@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -89,6 +90,22 @@ describe("hot-path indexes (slice of #996)", () => {
     const { db } = createDbAt(join(mkdtempSync(join(tmpdir(), "tk-db-")), "tenant.db"));
     const rows = db.query("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[];
     for (const n of NAMES) expect(rows.map((r) => r.name)).toContain(n);
+  });
+
+  test("an old-schema DB upgrades: ALTER-added columns land before the indexes that use them", () => {
+    const path = join(mkdtempSync(join(tmpdir(), "tk-db-")), "old.db");
+    const old = new Database(path, { create: true });
+    old.exec(`CREATE TABLE clients (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, color TEXT NOT NULL DEFAULT '#fb923c');
+      CREATE TABLE projects (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL, name TEXT NOT NULL);
+      CREATE TABLE time_entries (id INTEGER PRIMARY KEY AUTOINCREMENT, project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL, description TEXT NOT NULL DEFAULT '', start_time TEXT NOT NULL, end_time TEXT, created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+      CREATE TABLE invoices (id INTEGER PRIMARY KEY AUTOINCREMENT, client_id INTEGER REFERENCES clients(id) ON DELETE SET NULL, number TEXT NOT NULL UNIQUE, issue_date TEXT NOT NULL, due_date TEXT, status TEXT NOT NULL DEFAULT 'draft', tax_rate REAL NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')));
+      CREATE TABLE invoice_items (id INTEGER PRIMARY KEY AUTOINCREMENT, invoice_id INTEGER NOT NULL REFERENCES invoices(id) ON DELETE CASCADE, description TEXT NOT NULL, hours REAL NOT NULL, rate REAL NOT NULL, amount REAL NOT NULL);`);
+    old.close();
+    const { db, qInvoices, qRunning } = createDbAt(path);
+    const rows = db.query("SELECT name FROM sqlite_master WHERE type = 'index'").all() as { name: string }[];
+    for (const n of NAMES) expect(rows.map((r) => r.name)).toContain(n);
+    expect(qInvoices.all()).toEqual([]);
+    expect(qRunning.get()).toBeNull();
   });
 
   test("the audited queries plan through their indexes", () => {
