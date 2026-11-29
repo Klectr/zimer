@@ -97,7 +97,7 @@ export function createCalendarViews(deps: CalendarViewDeps) {
     weekPhase: "past" | "current" | "future";
   }
 
-  function weekData(sun: string, tz: string | null): CalWeekData {
+  function weekData(sun: string, tz: string | null, prevRowsPre?: Entry[]): CalWeekData {
     /* "today" in the client's zone — the server may be on a different date. */
     const today = ymdOf(tzParts(new Date(), tz));
     /* #1081: bucket by each entry's own wall day, not the viewer's. */
@@ -132,7 +132,10 @@ export function createCalendarViews(deps: CalendarViewDeps) {
     /* #351: week-over-week delta vs the immediately preceding week — billable
        vs billable, since it sits next to the billable figure. */
     const prevSun = addDays(sun, -7);
-    const prevRows = onWallDays(qRange.all(...widenedWindow(prevSun, sun)) as Entry[], prevSun, sun, tz);
+    /* #991: prevRowsPre is the previous week's own rows, when the caller
+       already fetched them — the same set the qRange lookback returns
+       (prevBillable only sums them, so their order does not matter). */
+    const prevRows = prevRowsPre ?? onWallDays(qRange.all(...widenedWindow(prevSun, sun)) as Entry[], prevSun, sun, tz);
     /* #1219: on the current week, compare against the previous week only up
        to the same moment (now − 7 days) — a partial week against a full one
        always reads as a steep drop early in the week. */
@@ -347,9 +350,11 @@ export function createCalendarViews(deps: CalendarViewDeps) {
     const today = ymdOf(tzParts(new Date(), tz));
     const validWeek = validYmd(weekStr); /* #1501 */
     const sun = validWeek ? sundayOfYmd(validWeek) : sundayOfYmd(today); /* #1505: snap to Sunday */
-    const wd = weekData(sun, tz);
+    const wdPrev = weekData(addDays(sun, -7), tz);
+    const wd = weekData(sun, tz, wdPrev.rows);
+    const wdNext = weekData(addDays(sun, 7), tz, wd.rows);
     const empty = workspaceEmpty(db);
-    const strips = [addDays(sun, -7), sun, addDays(sun, 7)].map((s) => stripHtml(s, tz, s === sun ? { wd, empty } : { empty })).join("");
+    const strips = [addDays(sun, -7), sun, addDays(sun, 7)].map((s) => stripHtml(s, tz, { wd: s === sun ? wd : s < sun ? wdPrev : wdNext, empty })).join("");
     return `
     <div class="cal-pane-layout">
       <aside class="cal-supporting" data-enter="3" aria-label="Week summary">
