@@ -643,6 +643,10 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
   --layout-body-margin: 16px;
   --layout-pane-gap: 24px;
   --layout-supporting-pane: 360px;
+  /* Content column cap: matches the extra-large window class (1600+), so
+     content fills the window up to XL and centers past it instead of
+     stretching rows, forms and grids across ultrawide displays. */
+  --layout-content-max: 1600px;
   /* #354: primary navigation dimensions. #397: the collapsed rail is 72px —
      a deliberate deviation from the 80dp default (same standing as the
      56px app bar, #389); the 56px active pill still has 8px clearance and
@@ -746,8 +750,18 @@ body {
 
 /* Body margins follow the window size classes: 16px on compact (<600px),
    24px on medium and wider (via --layout-body-margin). */
-/* #966: content spans the full width of the main region — no max-width caps. */
 main { padding: 16px var(--layout-body-margin) 96px; }
+/* #966 removed the per-page caps (1000/1160/1360px) so content uses the
+   width; one shell-wide cap at --layout-content-max keeps that below XL
+   while centering the column on ultrawide screens. Scoped to the app shell:
+   the public pages paint their background on <main> and stay full-bleed.
+   border-box keeps the gutters inside the 100% (no horizontal overflow). */
+.ui-shell-main > main {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--layout-content-max);
+  margin-inline: auto;
+}
 main.login { max-width: 420px; margin: 0 auto; margin-top: 8vh; }
 
 /* ---------------- skip link: keyboard users jump past nav chrome (#511) ----------------
@@ -1858,7 +1872,7 @@ body.app-fixed .cal-scroll { flex: 1; min-height: 0; overflow-y: auto; }
   .page-public, .page-public-invoice { background: #fff; color: #111; min-height: 0; }
   /* #1119: flatten the shell for print — the content column prints alone. */
   body.app .ui-shell { display: block; }
-  main { max-width: none; padding: 0; }
+  main, .ui-shell-main > main { max-width: none; padding: 0; }
   .invoice-sheet { box-shadow: none; background: #fff; color: #111; max-width: none; }
   .invoice-sheet .muted { color: #555; }
   .inv-table tbody tr,
