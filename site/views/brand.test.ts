@@ -160,6 +160,7 @@ describe("#1571: every page head uses the PNG favicon", () => {
     } as any;
     const html = views.publicInvoicePage(inv, "https://example.com", "/i/test-token");
     expect(html).toContain('href="/static/favicon-32.png?v=');
+    expect(html).toContain('rel="apple-touch-icon" href="/static/alien-180.png?v=');
     expect(html).not.toContain("logo.svg");
   });
 });
