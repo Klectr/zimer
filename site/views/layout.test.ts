@@ -32,6 +32,10 @@ describe("layout theme override (#884)", () => {
     const { layout } = createLayoutViews(noRunning);
     expect(layout("T", "body")).toContain('<style id="theme-style"></style>');
   });
+  test("the app head is noindex (#1575)", () => {
+    const { layout } = createLayoutViews(noRunning);
+    expect(layout("T", "body")).toContain('<meta name="robots" content="noindex">');
+  });
 });
 
 /** #903: the entry edit dialog shell rides in the layout next to the

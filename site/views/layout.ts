@@ -133,6 +133,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
   <title>${esc(title)} · Zimer</title>
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   ${phHead}
