@@ -430,6 +430,11 @@ export function createManageViews(deps: ManageViewDeps) {
             if(dlgSub){ dlgSub.textContent=sub; dlgSub.hidden=!sub; }
             var col=holder ? holder.getAttribute("data-client-color") : null;
             if(dlgDot){ dlgDot.hidden=!col; if(col) dlgDot.style.setProperty("--dot", col); }
+            /* A swap can re-render panels (a 422 settings form comes back on
+               Billing): restore the selected tab's panels before focusing, or
+               focus lands on a field that is about to be hidden. */
+            var selTab=dlgBody.querySelector('[data-tabs] [aria-selected="true"]');
+            if(selTab && window.tkSelectTab) window.tkSelectTab(selTab, false);
             var ins=dlgBody.querySelectorAll("input:not([type=hidden])");
             for(var i=0;i<ins.length;i++){ if(ins[i].getClientRects().length){ ins[i].focus(); break; } }
           });
@@ -449,12 +454,15 @@ export function createManageViews(deps: ManageViewDeps) {
         document.body.addEventListener("htmx:afterRequest", function(e){
           var cfg=e.detail.requestConfig||{};
           var pi=e.detail.pathInfo||{};
+          /* 422s are swapped in as successful (see beforeSwap): only a 2xx
+             is a save or a delete. */
+          var ok=e.detail.successful && e.detail.xhr && e.detail.xhr.status<300;
           var m=(pi.requestPath||"").match(/\\/clients\\/(\\d+)\\/settings$/);
-          if(m && e.detail.successful && (cfg.verb||"").toLowerCase()==="post"){
+          if(m && ok && (cfg.verb||"").toLowerCase()==="post"){
             if(window.tkSnackbar) window.tkSnackbar("Client settings saved");
             closeClientDialog(false);
           }
-          if(/\\/clients\\/\\d+\\/delete$/.test(pi.requestPath||"") && e.detail.successful && (cfg.verb||"").toLowerCase()==="post")
+          if(/\\/clients\\/\\d+\\/delete$/.test(pi.requestPath||"") && ok && (cfg.verb||"").toLowerCase()==="post")
             closeClientDialog(true);
         });
         /* #1344: client rows are focusable; Enter or Space opens them like a button. */

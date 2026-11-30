@@ -1,6 +1,6 @@
 /** #910: security headers on every response. */
 import { describe, expect, test } from "bun:test";
-import { secureResponse, compressResponse, isHttps, html, publicOrigin, originMatches } from "./http.ts";
+import { secureResponse, compressResponse, isHttps, html, publicOrigin, originMatches, hxTrigger } from "./http.ts";
 
 describe("secureResponse", () => {
   test("adds the baseline headers to a bare response", () => {
@@ -259,5 +259,16 @@ describe("buildCsp (#928)", () => {
     const csp = buildCsp(true);
     expect(csp).toContain("script-src 'self' 'unsafe-inline' https://unpkg.com https://*.posthog.com");
     expect(csp).toContain("connect-src 'self' https://*.posthog.com");
+  });
+});
+
+describe("hxTrigger", () => {
+  test("non-Latin-1 text becomes \\u escapes, so the header is valid and htmx's JSON.parse restores it", () => {
+    for (const name of ["Bytebot", "Café", "O’Neil", "日本 Ltd", "Party 🎉 Co", 'Quote "x"\nline']) {
+      const v = hxTrigger({ "tk-toast": `${name} deleted` });
+      expect(/^[\x20-\x7e]*$/.test(v)).toBe(true);
+      expect(() => new Response("", { headers: { "HX-Trigger": v } })).not.toThrow();
+      expect(JSON.parse(v)).toEqual({ "tk-toast": `${name} deleted` });
+    }
   });
 });

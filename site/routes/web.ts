@@ -12,7 +12,7 @@ import type { Entry, Invoice, InvoiceItem } from "../lib/types.ts";
 import type { ClientSel } from "../views/manage.ts"; /* #367 */
 import type { PdfInvoice } from "../pdf.ts";
 import { getMeta, setMeta } from "../db.ts";
-import { clientIp, originMatches, secureCookieAttr } from "../lib/http.ts";
+import { clientIp, hxTrigger, originMatches, secureCookieAttr } from "../lib/http.ts";
 import { createRateLimiter } from "../lib/ratelimit.ts";
 import { loadChangelog } from "../lib/changelog.ts"; /* #303 */
 import { licenseTerms } from "../lib/license-terms.ts"; /* #341 */
@@ -1035,7 +1035,7 @@ export function createWebRouter(deps: WebDeps) {
              swap out of band, the toast names the client, and the page closes
              the dialog on success. */
           if (isHtmx(req))
-            return html(manageListsOob(), 200, { "HX-Trigger": JSON.stringify({ "tk-toast": `${doomed.name} deleted` }) });
+            return html(manageListsOob(), 200, { "HX-Trigger": hxTrigger({ "tk-toast": `${doomed.name} deleted` }) });
           /* #367: plain POST — the selection is gone, so land on the bare list. */
           return new Response(null, { status: 302, headers: { Location: "/manage" } });
         }

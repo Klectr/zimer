@@ -564,7 +564,23 @@ describe("client dialog tabs", () => {
 
   test("Delete client posts over HTMX without a swap, and the page closes the dialog on success", () => {
     expect(dialogHtml()).toContain('<form method="post" action="/clients/1/delete" hx-post="/clients/1/delete" hx-swap="none">');
-    expect(pageHtml()).toContain('if(/\\/clients\\/\\d+\\/delete$/.test(pi.requestPath||"") && e.detail.successful && (cfg.verb||"").toLowerCase()==="post")\n            closeClientDialog(true);');
+    expect(pageHtml()).toContain('if(/\\/clients\\/\\d+\\/delete$/.test(pi.requestPath||"") && ok && (cfg.verb||"").toLowerCase()==="post")\n            closeClientDialog(true);');
+  });
+
+  test("only a 2xx save or delete closes the dialog (a 422 is swapped in as successful)", () => {
+    const html = pageHtml();
+    expect(html).toContain("var ok=e.detail.successful && e.detail.xhr && e.detail.xhr.status<300;");
+    expect(html).toContain('if(m && ok && (cfg.verb||"").toLowerCase()==="post"){');
+    expect(html).toContain('.test(pi.requestPath||"") && ok && (cfg.verb||"").toLowerCase()==="post")');
+    expect(html).not.toContain("e.detail.successful && (cfg.verb");
+  });
+
+  test("after a swap the selected tab's panels are restored before focus moves", () => {
+    const html = pageHtml();
+    const restore = html.indexOf("if(selTab && window.tkSelectTab) window.tkSelectTab(selTab, false);");
+    const focus = html.indexOf("ins[i].focus()");
+    expect(restore).toBeGreaterThan(-1);
+    expect(focus).toBeGreaterThan(restore);
   });
 
   test("the No client dialog stays untabbed with its Projects heading", () => {
@@ -613,6 +629,9 @@ describe("client dialog scrolling", () => {
     expect(css).toContain(".cd-tabbed .ui-tab-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto;");
     expect(dialogHtml()).toContain('<div class="ui-list ui-list-scroll">');
     expect(css).toContain(".ui-list-scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; }");
+    /* Short windows: the list keeps ~2 rows and the panel scrolls instead. */
+    expect(css).toContain(".cd-tabbed #client-dialog-projects .ui-list-scroll { min-height: 128px; }");
+    expect(css).toContain(".cd-tabbed #cd-tabs-projects-panel:not([hidden]) { display: flex; flex-direction: column; overflow-y: auto; }");
     expect(css).toMatch(/\.cd-foot \{ flex: none;[^}]*margin-top: auto;/);
   });
 });
