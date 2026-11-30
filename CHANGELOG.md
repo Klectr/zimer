@@ -20,6 +20,8 @@ What's new in Zimer, newest first.
 - **Mark time as non-billable.** Every entry has a Billable checkbox. Unchecked time still counts toward your day and week, but it never lands on a Zinvoice and carries no amount in the CSV. On the calendar it's drawn as an outline.
 - **Times stay where you worked them.** Each entry remembers the time zone it was logged in, so 8–5 worked in California still reads 8–5 when you open Zimer in Florida, and it stays on the day you worked it, in the calendar, the timer page, Zinvoice dates, and the CSV.
 - **New Zinvoices follow the client you pick.** Switching clients updates the rate and due date to that client's, and clearing the client removes its time from the form.
+- **"Invoice the rest" includes older unbilled time.** A new Zinvoice now starts from your earliest unbilled entry, not the day after your last Zinvoice, so time you left off an earlier Zinvoice isn't skipped for good. If you left time off on purpose, uncheck those lines in the wizard or mark the entries non-billable.
+- **The Zinvoices CSV has a sent date.** A new `sent_date` column sits between `status` and `paid_date`; it's blank for Zinvoices sent before this update. If a spreadsheet or import reads columns by position, update it.
 - **Faster and lighter.** Responses are compressed, images are smaller, the Zinvoices list loads less, and the calendar does less work per week.
 - **Privacy and accessibility.** Session recording is off inside the app, secondary text meets WCAG AA contrast, selected rows announce themselves to screen readers, and status chips can be reached with the keyboard.
 
