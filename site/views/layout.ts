@@ -149,6 +149,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <script src="${staticUrl("shortcut.js")}" defer></script>
   <script src="${staticUrl("terms.js")}" defer></script>
   <script src="${staticUrl("dialog.js")}" defer></script>
+  <script src="${staticUrl("controls.js")}" defer></script>
   ${phHead ? `<script src="${staticUrl("analytics.js")}" defer></script>` : ""}
   </head>
   <body class="app${fixed ? " app-fixed" : ""}" data-timer-running="${running ? 1 : 0}"${startAttr}>

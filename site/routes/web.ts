@@ -12,7 +12,7 @@ import type { Entry, Invoice, InvoiceItem } from "../lib/types.ts";
 import type { ClientSel } from "../views/manage.ts"; /* #367 */
 import type { PdfInvoice } from "../pdf.ts";
 import { getMeta, setMeta } from "../db.ts";
-import { clientIp, originMatches, secureCookieAttr } from "../lib/http.ts";
+import { clientIp, hxTrigger, originMatches, secureCookieAttr } from "../lib/http.ts";
 import { createRateLimiter } from "../lib/ratelimit.ts";
 import { loadChangelog } from "../lib/changelog.ts"; /* #303 */
 import { licenseTerms } from "../lib/license-terms.ts"; /* #341 */
@@ -1021,7 +1021,8 @@ export function createWebRouter(deps: WebDeps) {
         }
         m = path.match(/^\/clients\/(\d+)\/delete$/);
         if (m && method === "POST") {
-          if (!db.query("SELECT id FROM clients WHERE id = ?").get(Number(m[1])))
+          const doomed = db.query("SELECT id, name FROM clients WHERE id = ?").get(Number(m[1])) as { id: number; name: string } | null;
+          if (!doomed)
             return new Response("Client not found.", { status: 404, headers: { "HX-Trigger": JSON.stringify({ "tk-toast": "That client no longer exists" }) } });
           /* FK actions in the schema are not enforced (no PRAGMA foreign_keys):
              null these out explicitly so nothing dangles. */
@@ -1030,6 +1031,11 @@ export function createWebRouter(deps: WebDeps) {
             db.query("UPDATE invoices SET client_id = NULL WHERE client_id = ?").run(Number(m[1]));
             db.query("DELETE FROM clients WHERE id = ?").run(Number(m[1]));
           })();
+          /* HTMX (the client dialog): no reload — the client table and counts
+             swap out of band, the toast names the client, and the page closes
+             the dialog on success. */
+          if (isHtmx(req))
+            return html(manageListsOob(), 200, { "HX-Trigger": hxTrigger({ "tk-toast": `${doomed.name} deleted` }) });
           /* #367: plain POST — the selection is gone, so land on the bare list. */
           return new Response(null, { status: 302, headers: { Location: "/manage" } });
         }

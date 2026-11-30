@@ -399,3 +399,14 @@ describe("client_day script", () => {
     expect(html).toContain("put(f,'client_day',day())");
   });
 });
+
+describe("shared control scripts", () => {
+  test("the layout loads controls.js (tabs + color swatches) deferred, after dialog.js", () => {
+    const { layout } = createLayoutViews(noRunning);
+    const page = layout("T", "body");
+    const dialog = page.indexOf("/static/dialog.js");
+    const controls = page.search(/<script src="\/static\/controls\.js(\?v=[0-9a-f]+)?" defer><\/script>/);
+    expect(dialog).toBeGreaterThan(-1);
+    expect(controls).toBeGreaterThan(dialog);
+  });
+});

@@ -18,6 +18,9 @@ import { calendarStories } from "./stories/calendar.stories";
 import { feedbackStories } from "./stories/feedback.stories";
 import { formsStories } from "./stories/forms.stories";
 import { surfacesStories } from "./stories/surfaces.stories";
+import { tabsStories } from "./stories/tabs.stories";
+import { colorSwatchesStories } from "./stories/color-swatches.stories";
+import { listStories } from "./stories/list.stories";
 
 const config: ZandboxConfig = {
   name: "Zandbox",
@@ -40,6 +43,9 @@ const config: ZandboxConfig = {
     ...feedbackStories,
     ...formsStories,
     ...surfacesStories,
+    ...tabsStories,
+    ...colorSwatchesStories,
+    ...listStories,
     ...tokenStories,
   ],
   assets: {

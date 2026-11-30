@@ -288,6 +288,13 @@ textarea.ui-input { height: auto; padding: var(--spacing-xs) var(--spacing-sm); 
 .ui-row-actions { display: inline-flex; align-items: center; gap: var(--spacing-xxs); }
 .ui-row-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; margin-right: var(--spacing-xs); }
 .ui-list .ui-row:last-child { border-bottom: 0; }
+/* list({ scroll: true }): scrolls inside a height-constrained parent, never
+   sideways. Row-action tooltips sit to the left of their button, vertically
+   centred: one below the button would add height to the last row (a
+   scrollbar on a short list) and be clipped at the list's bottom edge. */
+.ui-list-scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.ui-list-scroll .ui-row-actions .ui-btn[data-tip]::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]::before { top: 50%; left: auto; right: calc(100% + var(--spacing-xs)); transform: translate(2px, -50%); }
+.ui-list-scroll .ui-row-actions .ui-btn[data-tip]:hover::before, .ui-list-scroll .ui-row-actions .ui-btn[data-tip]:focus-visible::before, .ui-list-scroll .ui-row-actions .ui-btn[data-tip].tip-show::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]:hover::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]:focus-visible::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip].tip-show::before { transform: translate(0, -50%); }
 a.ui-row { transition: background-color 0.15s ease; }
 a.ui-row:hover { background: var(--color-fill-tertiary); }
 a.ui-row:active { background: var(--color-fill-quaternary); }
@@ -334,7 +341,6 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 .ui-section-head { margin-bottom: var(--spacing-sm); }
 .ui-section-title { font-size: var(--font-size-heading-5); font-weight: 600; margin: 0; }
 .ui-settings-form { display: grid; gap: var(--spacing-md); }
-.ui-form-row { display: flex; gap: var(--spacing-sm); align-items: flex-end; flex-wrap: wrap; }
 .ui-add-project-form { display: flex; gap: var(--spacing-sm); align-items: flex-end; margin-bottom: var(--spacing-sm); }
 .ui-add-project-grow { flex: 1; min-width: 0; }
 .ui-settings-actions { display: flex; justify-content: flex-end; gap: var(--spacing-sm); }
@@ -374,6 +380,31 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 .ui-theme-dot:hover::before { transform: scale(1.08); }
 .ui-theme-dot.selected::before { box-shadow: 0 0 0 2px var(--color-text), 0 0 0 4px var(--dot); }
 .ui-theme-dot svg { grid-area: 1 / 1; width: 14px; height: 14px; color: rgba(0, 0, 0, 0.75); }
+/* Tabs (site/ui/tabs.ts): an underline tablist; panels toggle via [hidden]. */
+.ui-tabs { display: flex; gap: var(--spacing-xxs); border-bottom: 1px solid var(--color-border-secondary); }
+.ui-tab { display: inline-flex; align-items: center; gap: var(--spacing-xs); height: 40px; padding: 0 var(--spacing-sm); margin-bottom: -1px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--color-text-secondary); font: inherit; font-size: var(--font-size); cursor: pointer; }
+.ui-tab:hover { color: var(--color-text); }
+.ui-tab[aria-selected="true"] { color: var(--color-text); font-weight: 500; border-bottom-color: var(--color-primary); }
+.ui-tab:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; border-radius: var(--radius-sm); }
+.ui-tab-count { display: inline-flex; }
+.ui-tab-count .ui-tag { padding: 0 var(--spacing-xs); }
+.ui-tab-panel:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: var(--radius-sm); }
+/* Color swatches (site/ui/color-swatches.ts): radios drawn like the theme dots. */
+.ui-swatches { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--spacing-xs); }
+.ui-swatches legend { padding: 0; margin-bottom: var(--spacing-xs); }
+.ui-swatches-row { display: flex; flex-wrap: wrap; gap: var(--spacing-xxs); }
+.ui-swatch { position: relative; width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 9999px; cursor: pointer; }
+.ui-swatch-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.ui-swatch-dot { width: 26px; height: 26px; box-sizing: border-box; border-radius: 9999px; background: var(--dot); border: 1px solid var(--color-border); display: grid; place-items: center; pointer-events: none; transition: transform 120ms ease; }
+.ui-swatch:hover .ui-swatch-dot { transform: scale(1.08); }
+.ui-swatch-dot svg { width: 14px; height: 14px; color: rgba(0, 0, 0, 0.75); visibility: hidden; }
+.ui-swatch-input:checked + .ui-swatch-dot { box-shadow: 0 0 0 2px var(--color-text), 0 0 0 4px var(--dot); }
+.ui-swatch-input:checked + .ui-swatch-dot svg { visibility: visible; }
+.ui-swatch-input:focus-visible + .ui-swatch-dot { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.ui-swatch-custom .ui-swatch-dot svg { visibility: visible; }
+.ui-swatch-custom .ui-swatch-input:not(:checked) + .ui-swatch-dot { background: transparent; border-style: dashed; }
+.ui-swatch-custom .ui-swatch-input:not(:checked) + .ui-swatch-dot svg { color: var(--color-text-secondary); }
+.ui-swatch-picker { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .ui-section-hint { font-size: var(--font-size-sm); line-height: var(--line-height-sm); color: var(--color-text-secondary); margin-top: var(--spacing-xxs); }
 .ui-section-actions { display: flex; align-items: center; gap: var(--spacing-sm); margin-top: var(--spacing-md); flex-wrap: wrap; }
 .ui-plan { display: flex; flex-direction: column; gap: var(--spacing-sm); }
@@ -677,16 +708,21 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 @keyframes content-enter { from { opacity: 0; transform: translateY(16px); } }
 
 /* ---------------- global scrollbars (tonal, #191) ---------------- */
-/* Thin rounded tonal thumbs, transparent track — every scroll region
-   (calendar grid, lists, dialogs, page) inherits this. Pumpkin stays
-   reserved for CTAs, so thumbs use neutral fill/border tokens only. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-fill) transparent;
+/* Thin rounded tonal thumbs on a transparent track, the same in every
+   browser. Pumpkin stays reserved for CTAs, so thumbs use neutral
+   fill/border tokens only.
+   Chrome and Safari use the ::-webkit-scrollbar rules. The standard
+   scrollbar-width/-color properties go only to browsers without them
+   (Firefox): a browser that supports both ignores ::-webkit-scrollbar once
+   the standard ones are set, and Safari then falls back to its default
+   track-and-thumb bar because it lacks scrollbar-color. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--color-fill) transparent; }
 }
-::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
 ::-webkit-scrollbar-thumb {
   background-color: var(--color-fill);
   background-clip: padding-box;
@@ -1399,9 +1435,35 @@ body.app-fixed .cal-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .mg-card-hint { font-size: var(--font-size-sm); color: var(--color-text-tertiary); margin-top: var(--spacing-xs); }
 .mg-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); margin: 0; padding: var(--spacing-xs) var(--spacing-sm); border-top: 1px solid var(--color-border-secondary); font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
 @media (prefers-reduced-motion: reduce) { .mg-card { transition: none; } }
-.cd-details-title { margin-top: var(--spacing-md); padding-top: var(--spacing-md); border-top: 1px solid var(--color-border-secondary); }
-.manage-delete-client { margin-top: var(--spacing-md); }
-.detail-form { margin-bottom: 12px; }
+/* Client dialog: Billing / Projects / Contact tabs over one settings form,
+   with Delete + Cancel/Save in a shared footer. */
+/* The tabbed dialog has a fixed height (capped to the viewport): the
+   header, tabs and footer stay put and only the open panel scrolls, so a
+   long project list never pushes Save out of view, and every tab is the
+   same size. */
+.settings-dialog:has(.cd-tabbed) { height: min(600px, calc(100dvh - 64px)); overflow: hidden; display: flex; flex-direction: column; }
+.settings-dialog:has(.cd-tabbed) > #client-settings-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cd-tabbed { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cd-tabbed > .ui-tabs { flex: none; margin-bottom: var(--spacing-md); }
+.cd-tabbed > form { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.cd-tabbed .ui-tab-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; padding: var(--spacing-xxs); margin: calc(-1 * var(--spacing-xxs)) calc(-1 * var(--spacing-xxs)) var(--spacing-sm); }
+.cd-tabbed .ui-settings-form > .ui-tab-panel { display: grid; gap: var(--spacing-md); align-content: start; }
+.cd-tabbed .ui-settings-form > .ui-tab-panel[hidden] { display: none; }
+/* Projects: the add form stays pinned above the list; only the list scrolls. */
+.cd-tabbed #cd-tabs-projects-panel:not([hidden]) { display: flex; flex-direction: column; overflow-y: auto; }
+.cd-tabbed #client-dialog-projects { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* On a short window the list keeps about two rows; past that the whole
+   panel scrolls (add form included) instead of squeezing the list away. */
+.cd-tabbed #client-dialog-projects .ui-list-scroll { min-height: 128px; }
+.cd-rate { max-width: 172px; }
+.cd-foot { flex: none; display: flex; align-items: center; gap: var(--spacing-sm); margin-top: auto; padding-top: var(--spacing-md); border-top: 1px solid var(--color-border-secondary); }
+.cd-foot form { margin: 0; }
+.cd-foot-spacer { flex: 1; }
+.cd-title-dot { flex: none; width: 12px; height: 12px; border-radius: 9999px; background: var(--dot); }
+.cd-title-row { display: flex; align-items: center; gap: var(--spacing-sm); }
+@media (max-width: 599px) {
+  .settings-dialog:has(.cd-tabbed) { height: 100dvh; }
+}
 /* #293: canned payment-terms description under the dropdown (supporting text). */
 .terms-desc { flex: 1 1 100%; margin: 0; font-size: var(--font-size-sm); line-height: 1.4; }
 #biz-profile .terms-desc { margin-top: 0; }
