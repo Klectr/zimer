@@ -189,12 +189,17 @@ describe("client dialog (#1203)", () => {
 
   /* #1160: the dialog names the client, offers Cancel next to Save, and a
      failed save re-renders with the error line + submitted values. */
-  test("settings form carries a Cancel button beside Save client", () => {
+  test("the dialog footer carries Delete, then Cancel beside Save client, which submits the settings form", () => {
+    const html = dialogHtml();
+    const foot = html.slice(html.indexOf('class="cd-foot"'));
+    expect(foot).toContain('action="/clients/1/delete"');
+    expect(foot.indexOf("Delete client")).toBeLessThan(foot.indexOf('id="client-settings-cancel"'));
+    expect(foot.indexOf('id="client-settings-cancel"')).toBeLessThan(foot.indexOf(">Save client</button>"));
+    expect(foot).toMatch(/<button type="submit"[^>]*form="client-settings-form"[^>]*>Save client<\/button>/);
+    /* The form itself holds no actions: a 422 re-render swaps only the form. */
     const { db, client } = testDb();
     const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
-    const html = views.clientSettingsForm(client);
-    expect(html).toContain('id="client-settings-cancel"');
-    expect(html.indexOf('id="client-settings-cancel"')).toBeLessThan(html.indexOf(">Save client</button>"));
+    expect(views.clientSettingsForm(client)).not.toContain("Save client");
   });
 
   test("settings form with an error renders the alert line and keeps submitted values", () => {
@@ -493,17 +498,67 @@ describe("client insights (#1344)", () => {
 
 /** The client dialog leads with Projects; the contact form follows under a
  *  Details heading, and Delete client stays last. */
-describe("client dialog order", () => {
-  test("projects come before the details form, delete stays last", () => {
+describe("client dialog tabs", () => {
+  test("Billing, Projects (with count) and Contact tabs; Billing opens selected", () => {
     const html = dialogHtml();
-    const projects = html.indexOf('id="client-dialog-projects"');
-    const details = html.indexOf('class="ui-block-title cd-details-title">Details</h3>');
-    const form = html.indexOf('id="client-settings-form"');
-    const del = html.indexOf("Delete client");
-    expect(projects).toBeGreaterThan(-1);
-    expect(details).toBeGreaterThan(projects);
-    expect(form).toBeGreaterThan(details);
-    expect(del).toBeGreaterThan(form);
+    expect(html).toContain('role="tablist" aria-label="Client sections"');
+    for (const t of ["billing", "projects", "contact"]) {
+      expect(html).toContain(`id="cd-tabs-${t}-tab" aria-controls="cd-tabs-${t}-panel"`);
+      expect(html).toContain(`id="cd-tabs-${t}-panel" aria-labelledby="cd-tabs-${t}-tab"`);
+    }
+    expect(html).toContain('id="cd-tabs-billing-tab" aria-controls="cd-tabs-billing-panel" aria-selected="true" tabindex="0"');
+    expect(html).toContain('id="cd-tabs-projects-tab" aria-controls="cd-tabs-projects-panel" aria-selected="false" tabindex="-1"');
+    expect(html).toContain('<span class="ui-tab-count" id="cd-tabs-projects-count"><span class="ui-tag ui-tag-neutral">1</span></span>');
+    expect(html).toContain('id="cd-tabs-billing-panel" aria-labelledby="cd-tabs-billing-tab" tabindex="0">');
+    expect(html).toContain('id="cd-tabs-projects-panel" aria-labelledby="cd-tabs-projects-tab" tabindex="0" hidden>');
+    expect(html).toContain('id="cd-tabs-contact-panel" aria-labelledby="cd-tabs-contact-tab" tabindex="0" hidden>');
+  });
+
+  test("fields land in their tab: billing fields and color in Billing, contact fields in Contact, projects in Projects", () => {
+    const html = dialogHtml();
+    const at = (s: string) => html.indexOf(s);
+    const billing = at('id="cd-tabs-billing-panel"'), contact = at('id="cd-tabs-contact-panel"'), projects = at('id="cd-tabs-projects-panel"');
+    for (const f of ['id="cs-name"', 'id="cs-rate"', 'id="cs-terms"', 'class="ui-swatches"']) {
+      expect(at(f)).toBeGreaterThan(billing);
+      expect(at(f)).toBeLessThan(contact);
+    }
+    for (const f of ['id="cs-email"', 'id="cs-phone"', 'id="cs-website"', 'id="cs-address"']) expect(at(f)).toBeGreaterThan(contact);
+    expect(at('id="client-dialog-projects"')).toBeGreaterThan(projects);
+    expect(at("Delete client")).toBeGreaterThan(projects);
+  });
+
+  test("the dialog root carries the header's name, contact subline and color", () => {
+    const { db, client } = testDb();
+    db.query("UPDATE clients SET email = ?, website = ? WHERE id = ?").run("ap@acme.example", "acme.example", client.id);
+    const c = db.query("SELECT * FROM clients WHERE id = ?").get(client.id) as any;
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    const html = views.clientDialogBody({ kind: "client", client: c });
+    expect(html.startsWith('<div class="cd-tabbed" data-client-name="Acme" data-client-sub="ap@acme.example · acme.example" data-client-color="#fb923c">')).toBe(true);
+  });
+
+  test("project add/delete responses refresh the Projects tab count out of band", () => {
+    const { db, client } = testDb();
+    db.query("INSERT INTO projects (client_id, name) VALUES (?, 'Brand')").run(client.id);
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    const html = views.clientDialogProjects({ kind: "client", client });
+    expect(html).toContain('<span class="ui-tab-count" id="cd-tabs-projects-count" hx-swap-oob="true"><span class="ui-tag ui-tag-neutral">2</span></span>');
+    expect(views.clientDialogProjects({ kind: "none" })).not.toContain("cd-tabs-projects-count");
+  });
+
+  test("the No client dialog stays untabbed with its Projects heading", () => {
+    const { db } = testDb();
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    const html = views.clientDialogBody({ kind: "none" });
+    expect(html).not.toContain('role="tablist"');
+    expect(html).toContain('<h3 class="ui-block-title">Projects</h3>');
+  });
+
+  test("the color swatches post the client's color, a non-preset color selecting the custom swatch", () => {
+    const { db, client } = testDb();
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    expect(views.clientSettingsForm(client)).toContain('name="color" value="#fb923c" aria-label="Orange" checked');
+    const custom = views.clientSettingsForm({ ...client, color: "#123456" });
+    expect(custom).toContain('name="color" value="#123456" aria-label="Custom color" data-swatch-custom checked');
   });
 });
 

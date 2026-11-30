@@ -334,7 +334,6 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 .ui-section-head { margin-bottom: var(--spacing-sm); }
 .ui-section-title { font-size: var(--font-size-heading-5); font-weight: 600; margin: 0; }
 .ui-settings-form { display: grid; gap: var(--spacing-md); }
-.ui-form-row { display: flex; gap: var(--spacing-sm); align-items: flex-end; flex-wrap: wrap; }
 .ui-add-project-form { display: flex; gap: var(--spacing-sm); align-items: flex-end; margin-bottom: var(--spacing-sm); }
 .ui-add-project-grow { flex: 1; min-width: 0; }
 .ui-settings-actions { display: flex; justify-content: flex-end; gap: var(--spacing-sm); }
@@ -374,6 +373,31 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 .ui-theme-dot:hover::before { transform: scale(1.08); }
 .ui-theme-dot.selected::before { box-shadow: 0 0 0 2px var(--color-text), 0 0 0 4px var(--dot); }
 .ui-theme-dot svg { grid-area: 1 / 1; width: 14px; height: 14px; color: rgba(0, 0, 0, 0.75); }
+/* Tabs (site/ui/tabs.ts): an underline tablist; panels toggle via [hidden]. */
+.ui-tabs { display: flex; gap: var(--spacing-xxs); border-bottom: 1px solid var(--color-border-secondary); }
+.ui-tab { display: inline-flex; align-items: center; gap: var(--spacing-xs); height: 40px; padding: 0 var(--spacing-sm); margin-bottom: -1px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--color-text-secondary); font: inherit; font-size: var(--font-size); cursor: pointer; }
+.ui-tab:hover { color: var(--color-text); }
+.ui-tab[aria-selected="true"] { color: var(--color-text); font-weight: 500; border-bottom-color: var(--color-primary); }
+.ui-tab:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; border-radius: var(--radius-sm); }
+.ui-tab-count { display: inline-flex; }
+.ui-tab-count .ui-tag { padding: 0 var(--spacing-xs); }
+.ui-tab-panel:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 4px; border-radius: var(--radius-sm); }
+/* Color swatches (site/ui/color-swatches.ts): radios drawn like the theme dots. */
+.ui-swatches { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--spacing-xs); }
+.ui-swatches legend { padding: 0; margin-bottom: var(--spacing-xs); }
+.ui-swatches-row { display: flex; flex-wrap: wrap; gap: var(--spacing-xxs); }
+.ui-swatch { position: relative; width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 9999px; cursor: pointer; }
+.ui-swatch-input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.ui-swatch-dot { width: 26px; height: 26px; box-sizing: border-box; border-radius: 9999px; background: var(--dot); border: 1px solid var(--color-border); display: grid; place-items: center; pointer-events: none; transition: transform 120ms ease; }
+.ui-swatch:hover .ui-swatch-dot { transform: scale(1.08); }
+.ui-swatch-dot svg { width: 14px; height: 14px; color: rgba(0, 0, 0, 0.75); visibility: hidden; }
+.ui-swatch-input:checked + .ui-swatch-dot { box-shadow: 0 0 0 2px var(--color-text), 0 0 0 4px var(--dot); }
+.ui-swatch-input:checked + .ui-swatch-dot svg { visibility: visible; }
+.ui-swatch-input:focus-visible + .ui-swatch-dot { outline: 2px solid var(--color-primary); outline-offset: 4px; }
+.ui-swatch-custom .ui-swatch-dot svg { visibility: visible; }
+.ui-swatch-custom .ui-swatch-input:not(:checked) + .ui-swatch-dot { background: transparent; border-style: dashed; }
+.ui-swatch-custom .ui-swatch-input:not(:checked) + .ui-swatch-dot svg { color: var(--color-text-secondary); }
+.ui-swatch-picker { position: absolute; left: 50%; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .ui-section-hint { font-size: var(--font-size-sm); line-height: var(--line-height-sm); color: var(--color-text-secondary); margin-top: var(--spacing-xxs); }
 .ui-section-actions { display: flex; align-items: center; gap: var(--spacing-sm); margin-top: var(--spacing-md); flex-wrap: wrap; }
 .ui-plan { display: flex; flex-direction: column; gap: var(--spacing-sm); }
@@ -1399,9 +1423,21 @@ body.app-fixed .cal-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .mg-card-hint { font-size: var(--font-size-sm); color: var(--color-text-tertiary); margin-top: var(--spacing-xs); }
 .mg-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-sm); margin: 0; padding: var(--spacing-xs) var(--spacing-sm); border-top: 1px solid var(--color-border-secondary); font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
 @media (prefers-reduced-motion: reduce) { .mg-card { transition: none; } }
-.cd-details-title { margin-top: var(--spacing-md); padding-top: var(--spacing-md); border-top: 1px solid var(--color-border-secondary); }
-.manage-delete-client { margin-top: var(--spacing-md); }
-.detail-form { margin-bottom: 12px; }
+/* Client dialog: Billing / Projects / Contact tabs over one settings form,
+   with Delete + Cancel/Save in a shared footer. */
+.cd-tabbed > .ui-tabs { margin-bottom: var(--spacing-md); }
+.cd-tabbed .ui-tab-panel { min-height: 344px; }
+.cd-tabbed .ui-settings-form > .ui-tab-panel { display: grid; gap: var(--spacing-md); align-content: start; }
+.cd-tabbed .ui-settings-form > .ui-tab-panel[hidden] { display: none; }
+.cd-rate { max-width: 172px; }
+.cd-foot { display: flex; align-items: center; gap: var(--spacing-sm); margin-top: var(--spacing-md); padding-top: var(--spacing-md); border-top: 1px solid var(--color-border-secondary); }
+.cd-foot form { margin: 0; }
+.cd-foot-spacer { flex: 1; }
+.cd-title-dot { flex: none; width: 12px; height: 12px; border-radius: 9999px; background: var(--dot); }
+.cd-title-row { display: flex; align-items: center; gap: var(--spacing-sm); }
+@media (max-width: 599px) {
+  .cd-tabbed .ui-tab-panel { min-height: 0; }
+}
 /* #293: canned payment-terms description under the dropdown (supporting text). */
 .terms-desc { flex: 1 1 100%; margin: 0; font-size: var(--font-size-sm); line-height: 1.4; }
 #biz-profile .terms-desc { margin-top: 0; }
