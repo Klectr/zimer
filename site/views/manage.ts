@@ -251,7 +251,7 @@ export function createManageViews(deps: ManageViewDeps) {
   const addProjectForm = (clientId: number | null) => `
       <form method="post" action="/projects" class="ui-add-project-form" hx-post="/projects" hx-target="#client-dialog-projects" hx-swap="outerHTML">
         ${clientId == null ? "" : `<input type="hidden" name="client_id" value="${clientId}">`}
-        <div class="ui-add-project-grow">${textField({ id: "mp-name", label: "New project", name: "name", required: true })}</div>
+        <div class="ui-add-project-grow">${textField({ id: "mp-name", label: "New project", name: "name", required: true, placeholder: "e.g. Website rebuild" })}</div>
         ${iconButton({ icon: "add", label: "Add project", type: "submit" })}
       </form>`;
 

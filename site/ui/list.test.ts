@@ -18,6 +18,11 @@ describe("list", () => {
     expect(list({ rows: [] })).toBe('<div class="ui-list"></div>');
   });
 
+  test("in a scroll list, row-action tooltips sit beside the button, not below it (no extra height)", () => {
+    const css = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../static/style.css"), "utf8") as string;
+    expect(css).toContain(".ui-list-scroll .ui-row-actions .ui-btn[data-tip]::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]::before { top: 50%; left: auto; right: calc(100% + var(--spacing-xs)); transform: translate(2px, -50%); }");
+  });
+
   test("stories are registered and cover default, scroll and empty", () => {
     const ids = config.stories.map((s) => s.id);
     for (const id of ["list", "list-scroll", "list-empty"]) expect(ids).toContain(id);

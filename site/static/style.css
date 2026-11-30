@@ -289,10 +289,12 @@ textarea.ui-input { height: auto; padding: var(--spacing-xs) var(--spacing-sm); 
 .ui-row-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; margin-right: var(--spacing-xs); }
 .ui-list .ui-row:last-child { border-bottom: 0; }
 /* list({ scroll: true }): scrolls inside a height-constrained parent, never
-   sideways; row-action tooltips anchor right so they stay inside it. */
+   sideways. Row-action tooltips sit to the left of their button, vertically
+   centred: one below the button would add height to the last row (a
+   scrollbar on a short list) and be clipped at the list's bottom edge. */
 .ui-list-scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; }
-.ui-list-scroll .ui-row-actions .ui-btn[data-tip]::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]::before { left: auto; right: 0; transform: translateY(-2px); }
-.ui-list-scroll .ui-row-actions .ui-btn[data-tip]:hover::before, .ui-list-scroll .ui-row-actions .ui-btn[data-tip]:focus-visible::before, .ui-list-scroll .ui-row-actions .ui-btn[data-tip].tip-show::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]:hover::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]:focus-visible::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip].tip-show::before { transform: translateY(0); }
+.ui-list-scroll .ui-row-actions .ui-btn[data-tip]::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]::before { top: 50%; left: auto; right: calc(100% + var(--spacing-xs)); transform: translate(2px, -50%); }
+.ui-list-scroll .ui-row-actions .ui-btn[data-tip]:hover::before, .ui-list-scroll .ui-row-actions .ui-btn[data-tip]:focus-visible::before, .ui-list-scroll .ui-row-actions .ui-btn[data-tip].tip-show::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]:hover::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip]:focus-visible::before, .ui-list-scroll .ui-row-actions .ui-icon-btn[data-tip].tip-show::before { transform: translate(0, -50%); }
 a.ui-row { transition: background-color 0.15s ease; }
 a.ui-row:hover { background: var(--color-fill-tertiary); }
 a.ui-row:active { background: var(--color-fill-quaternary); }

@@ -215,6 +215,10 @@ describe("client dialog (#1203)", () => {
     expect(clean).not.toContain('role="alert"');
   });
 
+  test("the new-project field shows an example placeholder", () => {
+    expect(dialogHtml()).toContain('placeholder="e.g. Website rebuild"');
+  });
+
   test("contact fields show example placeholders", () => {
     const { db, client } = testDb();
     const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
