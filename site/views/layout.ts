@@ -187,6 +187,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#08090a">
   <title>${esc(title)} &middot; Zimer</title>
   <link rel="stylesheet" href="${staticUrl("style.css")}">
   <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">

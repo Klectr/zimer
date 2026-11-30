@@ -161,6 +161,7 @@ export function createLandingViews(posthogHead?: () => string) {
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
   <link rel="canonical" href="${origin}/">
   <title>Zimer: the time tracker that turns your hours into an invoice</title>
   <meta name="description" content="Time tracking for freelancers and solo work that turns hours into an invoice. Self-host it free forever, or hosted at $12/month flat with a 14-day free trial.">
