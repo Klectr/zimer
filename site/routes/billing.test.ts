@@ -100,6 +100,10 @@ describe("#736: billing wall page + subscription gate", () => {
     expect(body).toContain("ui-btn ui-btn-primary");
     expect(body).toContain("ui-card");
     expect(body).not.toContain("md-");
+    /* #1571: the wall page head carries the PNG favicon pair, not logo.svg. */
+    expect(body).toContain('href="/static/favicon-32.png?v=');
+    expect(body).toContain('rel="apple-touch-icon" href="/static/alien-180.png?v=');
+    expect(body).not.toContain("logo.svg");
   });
 
   test("past_due subscriber sees the payment-failed headline", async () => {

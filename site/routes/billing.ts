@@ -157,7 +157,8 @@ function billingWallPage(sub: Subscription | null): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>${headline} · Zimer</title>
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
+  <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   </head>
   <body><main class="login">
   ${card({ content })}
