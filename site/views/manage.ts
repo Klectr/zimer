@@ -336,11 +336,11 @@ export function createManageViews(deps: ManageViewDeps) {
       colorSwatches({ name: "color", label: "Color", value: c.color, options: CLIENT_SWATCHES });
     const contact =
       `<div class="ui-settings-form-2col">` +
-      textField({ id: "cs-email", label: "Email", name: "email", type: "email", value: c.email || "" }) +
-      textField({ id: "cs-phone", label: "Phone", name: "phone", type: "tel", value: c.phone || "" }) +
+      textField({ id: "cs-email", label: "Email", name: "email", type: "email", value: c.email || "", placeholder: "billing@client.example" }) +
+      textField({ id: "cs-phone", label: "Phone", name: "phone", type: "tel", value: c.phone || "", placeholder: "(555) 010-0100" }) +
       `</div>` +
-      textField({ id: "cs-website", label: "Website", name: "website", value: c.website || "", attrs: 'autocapitalize="none" spellcheck="false"' }) +
-      textAreaField({ id: "cs-address", label: "Address", name: "address", value: c.address || "", rows: 3 });
+      textField({ id: "cs-website", label: "Website", name: "website", value: c.website || "", placeholder: "client.example", attrs: 'autocapitalize="none" spellcheck="false"' }) +
+      textAreaField({ id: "cs-address", label: "Address", name: "address", value: c.address || "", rows: 3, placeholder: "123 Main St\nSuite 200\nSpringfield, IL 62701" });
     return `<form method="post" action="/clients/${c.id}/settings" id="client-settings-form" class="ui-settings-form" hx-post="/clients/${c.id}/settings" hx-swap="outerHTML" data-client-name="${esc(c.name || "")}">` +
       (error ? `<p class="error" role="alert">${esc(error)}</p>` : "") +
       tabPanel({ id: CD_TABS, item: "billing", selected: true, content: billing }) +

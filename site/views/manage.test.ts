@@ -215,6 +215,16 @@ describe("client dialog (#1203)", () => {
     expect(clean).not.toContain('role="alert"');
   });
 
+  test("contact fields show example placeholders", () => {
+    const { db, client } = testDb();
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    const html = views.clientSettingsForm(client);
+    expect(html).toContain('placeholder="billing@client.example"');
+    expect(html).toContain('placeholder="(555) 010-0100"');
+    expect(html).toContain('placeholder="client.example"');
+    expect(html).toContain('placeholder="123 Main St\nSuite 200\nSpringfield, IL 62701"');
+  });
+
   test("settings form renders empty fields when the record has none", () => {
     const { db, client } = testDb();
     const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
