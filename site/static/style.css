@@ -643,6 +643,10 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
   --layout-body-margin: 16px;
   --layout-pane-gap: 24px;
   --layout-supporting-pane: 360px;
+  /* #1555: cap on the app shell's content column, padding included (so
+     content tops out at 1600px minus the body margins). The column sits
+     beside the sidebar, so centering begins once the window is wider than
+     this plus the sidebar width — not at the XL window class itself. */
   --layout-content-max: 1600px;
   /* #354: primary navigation dimensions. #397: the collapsed rail is 72px —
      a deliberate deviation from the 80dp default (same standing as the
@@ -737,7 +741,12 @@ body {
   align-items: center;
   gap: 8px 16px;
   flex-wrap: wrap;
-  padding: 10px 16px 10px var(--layout-body-margin);
+  /* #1555: inset the copy to line up with the centered content column on
+     wide screens; the tonal strip itself stays full-bleed. */
+  padding: 10px
+    calc(16px + max(0px, (100% - var(--layout-content-max)) / 2))
+    10px
+    calc(var(--layout-body-margin) + max(0px, (100% - var(--layout-content-max)) / 2));
   background: var(--color-bg-container);
   border-bottom: 1px solid var(--color-border-secondary);
   color: var(--color-text);
@@ -748,11 +757,11 @@ body {
 /* Body margins follow the window size classes: 16px on compact (<600px),
    24px on medium and wider (via --layout-body-margin). */
 /* #966: content spans the full width of the main region — no per-page caps.
-   #1555: the app shell caps that column at the XL window class, centered,
+   #1555: the app shell caps that column at --layout-content-max, centered,
    so wide displays stay scannable; public pages paint on <main> itself and
    stay full-bleed because they are not inside .ui-shell-main. */
 main { padding: 16px var(--layout-body-margin) 96px; }
-.ui-shell-main > main { box-sizing: border-box; width: 100%; max-width: var(--layout-content-max); margin-inline: auto; }
+.ui-shell-main > main { width: 100%; max-width: var(--layout-content-max); margin-inline: auto; }
 main.login { max-width: 420px; margin: 0 auto; margin-top: 8vh; }
 
 /* ---------------- skip link: keyboard users jump past nav chrome (#511) ----------------
@@ -908,6 +917,9 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 body.app-fixed { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 body.app-fixed main {
   flex: 1; min-height: 0; width: 100%;
+  /* #1555: no content cap here — the scroll region must reach the window
+     edge, or its scrollbar floats mid-page on wide displays. */
+  max-width: none;
   display: flex; flex-direction: column;
   padding-bottom: 16px;
 }
