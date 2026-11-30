@@ -12,6 +12,7 @@ import { createDb } from "../db.ts";
 import { demoBanner } from "../lib/demo.ts";
 import { createLandingViews } from "./landing.ts";
 import { createInvoiceViews } from "./invoices.ts";
+import { createPublicViews } from "./public.ts";
 
 const stubQuery = () => ({
   get: (..._a: unknown[]) => ({ n: 0 }),
@@ -126,5 +127,39 @@ describe("#843: pumpkin PNG favicon", () => {
     // Pumpkin #fb923c scores 0 here; legacy gold #f2c14e scores 74,
     // the old green mascot scores 261 — both fail loudly.
     expect(dist).toBeLessThanOrEqual(32);
+  });
+});
+
+describe("#1571: every page head uses the PNG favicon", () => {
+  const views = createPublicViews({
+    getInvoice: () => null,
+    invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
+    businessName: () => "Acme Studio",
+    ensurePublicToken: () => "",
+  });
+  const pages: Record<string, string> = {
+    changelog: views.changelogPage([], "https://example.com"),
+    privacy: views.privacyPage("https://example.com"),
+    terms: views.termsPage([], "https://example.com"),
+    login: views.loginPage(),
+    signup: views.signupPage(),
+  };
+  for (const [name, html] of Object.entries(pages)) {
+    test(`${name} page links favicon-32.png, not logo.svg`, () => {
+      expect(html).toContain('href="/static/favicon-32.png?v=');
+      expect(html).toContain('rel="apple-touch-icon" href="/static/alien-180.png?v=');
+      expect(html).not.toContain("logo.svg");
+    });
+  }
+  test("public invoice page links favicon-32.png, not logo.svg", () => {
+    const inv = {
+      number: "INV-0001", status: "sent", tax_rate: 0, due_date: null,
+      issue_date: "2026-11-01", notes: "", stripe_payment_link: null,
+      client_name: "Acme", client_email: "", client_address: "",
+      client_payment_terms: null, items: [],
+    } as any;
+    const html = views.publicInvoicePage(inv, "https://example.com", "/i/test-token");
+    expect(html).toContain('href="/static/favicon-32.png?v=');
+    expect(html).not.toContain("logo.svg");
   });
 });
