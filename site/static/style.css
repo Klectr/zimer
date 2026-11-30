@@ -643,9 +643,10 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
   --layout-body-margin: 16px;
   --layout-pane-gap: 24px;
   --layout-supporting-pane: 360px;
-  /* Content column cap: matches the extra-large window class (1600+), so
-     content fills the window up to XL and centers past it instead of
-     stretching rows, forms and grids across ultrawide displays. */
+  /* #1555: cap on the app shell's content column, padding included (so
+     content tops out at 1600px minus the body margins). The column sits
+     beside the sidebar, so centering begins once the window is wider than
+     this plus the sidebar width — not at the XL window class itself. */
   --layout-content-max: 1600px;
   /* #354: primary navigation dimensions. #397: the collapsed rail is 72px —
      a deliberate deviation from the 80dp default (same standing as the
@@ -740,7 +741,12 @@ body {
   align-items: center;
   gap: 8px 16px;
   flex-wrap: wrap;
-  padding: 10px 16px 10px var(--layout-body-margin);
+  /* #1555: inset the copy to line up with the centered content column on
+     wide screens; the tonal strip itself stays full-bleed. */
+  padding: 10px
+    calc(16px + max(0px, (100% - var(--layout-content-max)) / 2))
+    10px
+    calc(var(--layout-body-margin) + max(0px, (100% - var(--layout-content-max)) / 2));
   background: var(--color-bg-container);
   border-bottom: 1px solid var(--color-border-secondary);
   color: var(--color-text);
@@ -750,18 +756,12 @@ body {
 
 /* Body margins follow the window size classes: 16px on compact (<600px),
    24px on medium and wider (via --layout-body-margin). */
+/* #966: content spans the full width of the main region — no per-page caps.
+   #1555: the app shell caps that column at --layout-content-max, centered,
+   so wide displays stay scannable; public pages paint on <main> itself and
+   stay full-bleed because they are not inside .ui-shell-main. */
 main { padding: 16px var(--layout-body-margin) 96px; }
-/* #966 removed the per-page caps (1000/1160/1360px) so content uses the
-   width; one shell-wide cap at --layout-content-max keeps that below XL
-   while centering the column on ultrawide screens. Scoped to the app shell:
-   the public pages paint their background on <main> and stay full-bleed.
-   border-box keeps the gutters inside the 100% (no horizontal overflow). */
-.ui-shell-main > main {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: var(--layout-content-max);
-  margin-inline: auto;
-}
+.ui-shell-main > main { width: 100%; max-width: var(--layout-content-max); margin-inline: auto; }
 main.login { max-width: 420px; margin: 0 auto; margin-top: 8vh; }
 
 /* ---------------- skip link: keyboard users jump past nav chrome (#511) ----------------
@@ -917,6 +917,9 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 body.app-fixed { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
 body.app-fixed main {
   flex: 1; min-height: 0; width: 100%;
+  /* #1555: no content cap here — the scroll region must reach the window
+     edge, or its scrollbar floats mid-page on wide displays. */
+  max-width: none;
   display: flex; flex-direction: column;
   padding-bottom: 16px;
 }
@@ -1014,7 +1017,9 @@ body.app-fixed .ui-shell-main { min-height: 0; }
  * card. A selected zinvoice is a standalone detail view: lines-table card
  * on the left, status + public-link cards in a right rail. Both grids
  * collapse to one column below desktop widths. */
-.inv-new-grid, .inv-detail-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: var(--spacing-md); align-items: start; }
+.inv-new-grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--layout-supporting-pane); gap: var(--spacing-md); align-items: start; }
+.inv-new-grid .ui-card.form-card { max-width: none; }
+.inv-detail-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: var(--spacing-md); align-items: start; }
 .inv-step1-grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, .8fr); gap: var(--spacing-sm); align-items: start; }
 .inv-step1-range { display: grid; grid-template-columns: 1fr 1fr; gap: var(--spacing-sm); }
 /* Both grids and the step-1 fields step down by their own container's
@@ -1040,11 +1045,12 @@ body.app-fixed .ui-shell-main { min-height: 0; }
   .inv-lines-edit, .inv-lines-edit tbody { display: block; }
   .inv-lines-edit tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--spacing-xs); padding: var(--spacing-sm) 0; border-bottom: 1px solid var(--color-border-secondary); }
   .inv-lines-edit td { display: block; padding: 0; border: 0; min-width: 0; }
-  .inv-lines-edit td:nth-child(1), .inv-lines-edit td:nth-child(2) { grid-column: 1 / -1; }
-  .inv-lines-edit td:nth-child(3)::before { content: "Hours"; }
-  .inv-lines-edit td:nth-child(4)::before { content: "Rate"; }
-  .inv-lines-edit td:nth-child(3)::before, .inv-lines-edit td:nth-child(4)::before { display: block; font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
-  .inv-lines-edit td:nth-child(5) { align-self: end; padding-bottom: var(--spacing-xxs); }
+  .inv-lines-edit td:nth-child(2) { grid-column: 2 / -1; align-self: center; }
+  .inv-lines-edit td:nth-child(3) { grid-column: 1 / -1; }
+  .inv-lines-edit td:nth-child(4)::before { content: "Hours"; }
+  .inv-lines-edit td:nth-child(5)::before { content: "Rate"; }
+  .inv-lines-edit td:nth-child(4)::before, .inv-lines-edit td:nth-child(5)::before { display: block; font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
+  .inv-lines-edit td:nth-child(6) { align-self: end; padding-bottom: var(--spacing-xxs); }
   .inv-lines-edit .cell-input.num { max-width: none; }
 }
 .inv-detail-rail { display: flex; flex-direction: column; gap: var(--spacing-md); min-width: 0; }
@@ -1092,7 +1098,11 @@ body.app-fixed .ui-shell-main { min-height: 0; }
 .inv-status-line { color: var(--color-text-secondary); margin: var(--spacing-xs) 0 0; }
 .inv-activity { border-top: 1px solid var(--color-border-secondary); margin-top: var(--spacing-sm); padding-top: var(--spacing-xs); }
 .inv-activity-row { color: var(--color-text-secondary); font-size: var(--font-size-sm); line-height: 1.7; }
-.inv-cell-dates { margin-left: var(--spacing-xs); color: var(--color-text-secondary); font-size: var(--font-size-sm); white-space: nowrap; }
+.inv-cell-dates { color: var(--color-text-secondary); font-size: var(--font-size-sm); white-space: nowrap; }
+.inv-lines-edit th:nth-child(3) { padding-left: calc(var(--spacing-sm) + 10px); }
+.inv-lines-edit th:nth-child(4), .inv-lines-edit th:nth-child(5) { padding-right: calc(var(--spacing-sm) + 10px); }
+.inv-lines-edit .cell-input.num { display: block; margin-left: auto; }
+.inv-lines-edit tr.is-excluded td:not(:first-child) { opacity: .5; }
 .inv-summary-actions { display: flex; flex-direction: column; gap: var(--spacing-xs); margin-top: var(--spacing-sm); }
 .inv-send-note { text-align: center; color: var(--color-text-tertiary); font-size: var(--font-size-sm); margin: var(--spacing-xs) 0 0; }
 .inv-more { margin-top: var(--spacing-sm); }

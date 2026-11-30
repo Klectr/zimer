@@ -585,8 +585,17 @@ describe("week summary delta (#524)", () => {
   };
 
   function summaryHtml(prevRows: unknown[]) {
+    const allRows = [entry, ...(prevRows as typeof entry[])];
     const db = {
-      query: (_sql: string) => ({ get: () => ({ n: 1 }), all: () => [entry] }),
+      query: (_sql: string) => ({
+        get: () => ({ n: 1 }),
+        /* Window-aware: weekInner now takes the center week's previous-week
+           rows from the previous strip's own fetch (#991), so the stub must
+           answer each window with the rows inside it, like the real query. */
+        all: (...a: unknown[]) => typeof a[0] === "string" && typeof a[1] === "string"
+          ? allRows.filter((e) => e.start_time >= (a[0] as string) && e.start_time < (a[1] as string))
+          : allRows,
+      }),
     } as unknown as Database;
     const views = createCalendarViews({
       db,
@@ -665,7 +674,14 @@ describe("week summary delta is pro-rated on the current week (#1219)", () => {
   function summaryAt(now: string, prevRows: unknown[]) {
     setSystemTime(new Date(now));
     try {
-      const db = { query: (_sql: string) => ({ get: () => ({ n: 1 }), all: () => [entry] }) } as unknown as Database;
+      const allRows = [entry, ...(prevRows as typeof entry[])];
+      const db = { query: (_sql: string) => ({
+        get: () => ({ n: 1 }),
+        /* Window-aware, as in the #524 summary stub (#991). */
+        all: (...a: unknown[]) => typeof a[0] === "string" && typeof a[1] === "string"
+          ? allRows.filter((e) => e.start_time >= (a[0] as string) && e.start_time < (a[1] as string))
+          : allRows,
+      }) } as unknown as Database;
       const views = createCalendarViews({
         db,
         qOne: { get: () => ({ n: 1 }), all: () => [] },
@@ -1458,5 +1474,51 @@ describe("weekInner first-run hint follows the shared empty check (#1348)", () =
 
   test("non-empty workspace: no hint anywhere", () => {
     expect(render(1)).not.toContain("cal-first-run");
+  });
+});
+
+/** #991: weekInner renders three strips; each strip's week-over-week delta
+ *  needs the previous week's rows, which are the neighboring strip's own
+ *  rows. Only the earliest strip has no neighbor to reuse, so one qRange
+ *  lookback per weekInner render — not three. */
+describe("weekInner prev-week lookbacks (#991)", () => {
+  const base = {
+    description: "work", project_id: 3, project_name: "p",
+    client_name: "Acme", client_color: null, invoice_id: null,
+    invoice_number: null, invoice_status: null, billable: 1, tz: null,
+  };
+  const prev = { ...base, id: 31, start_time: "2026-09-14T15:00:00.000Z", end_time: "2026-09-14T16:00:00.000Z" };
+  const cur = { ...base, id: 32, start_time: "2026-09-21T15:00:00.000Z", end_time: "2026-09-21T17:00:00.000Z" };
+  const nxt = { ...base, id: 33, start_time: "2026-09-28T15:00:00.000Z", end_time: "2026-09-28T15:30:00.000Z" };
+  const rows = [prev, cur, nxt];
+  const inWindow = (a: unknown[]) => rows.filter((e) => e.start_time >= (a[0] as string) && e.start_time < (a[1] as string));
+
+  test("one qRange call for three strips; deltas computed from reused rows", () => {
+    setSystemTime(new Date("2026-10-05T17:00:00.000Z"));
+    try {
+      let qRangeCalls = 0;
+      const db = {
+        query: (_sql: string) => ({ get: () => ({ n: 1 }), all: (...a: unknown[]) => inWindow(a) }),
+      } as unknown as Database;
+      const views = createCalendarViews({
+        db,
+        qOne: { get: () => ({ n: 1 }), all: () => [] },
+        qRange: { get: () => ({ n: 1 }), all: (...a: unknown[]) => { qRangeCalls++; return inWindow(a).reverse(); } },
+        entrySelect: "SELECT",
+        layout: (_t: string, b: string) => b,
+        projectOptionRows: () => [],
+        weekTargetBar: () => "",
+        calHourPx: 64,
+      } as any);
+      const html = views.weekInner("2026-09-20", "America/Chicago");
+      expect(qRangeCalls).toBe(1);
+      /* Center: 2h against the previous strip's 1h. Next strip (in its
+         template pane): 30m against the center strip's 2h — a mis-wired
+         reuse of the 1h rows would read 50% down instead of 75%. */
+      expect(html).toContain('aria-label="100% up vs prev week"');
+      expect(html).toContain('aria-label="75% down vs prev week"');
+    } finally {
+      setSystemTime();
+    }
   });
 });

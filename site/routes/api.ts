@@ -28,10 +28,6 @@ export interface ApiTenant {
   nextInvoiceNumber: () => string;
   mintPublicToken: (id: number) => string;
   stripeLinkFor: (id: number) => Promise<{ url?: string; error?: string; status?: number }>;
-  revenueTotals: () => any;
-  revenueMonthly: () => any[];
-  revenueByClient: () => any[];
-  revenueOverdue: () => any[];
   revenueSnapshot: () => { totals: any; by_month: any[]; by_client: any[]; overdue: any[] }; /* #1367 */
   freezeInvoiceSnapshots: (id: number, origin: string) => void; /* #301 */
 }

@@ -89,11 +89,6 @@ export function createRevenue(qRevenueRows: Statement, getGlobalTerms: () => str
       .sort((a, b) => b.days_past_due - a.days_past_due);
   }
 
-  function revenueTotals() { return totalsFrom(qRevenueRows.all() as RevenueRow[]); }
-  function revenueMonthly() { return monthlyFrom(qRevenueRows.all() as RevenueRow[]); }
-  function revenueByClient() { return byClientFrom(qRevenueRows.all() as RevenueRow[]); }
-  function revenueOverdue() { return overdueFrom(qRevenueRows.all() as RevenueRow[]); }
-
   /* #1367: all four figures from one row fetch — /api/revenue needs every
      one of them per request, and each used to re-run the full scan. */
   function revenueSnapshot() {
@@ -106,5 +101,5 @@ export function createRevenue(qRevenueRows: Statement, getGlobalTerms: () => str
     };
   }
 
-  return { revenueTotal, revenueTotals, revenueMonthly, revenueByClient, isOverdue, revenueOverdue, revenueSnapshot };
+  return { revenueTotal, isOverdue, revenueSnapshot };
 }

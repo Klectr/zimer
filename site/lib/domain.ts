@@ -157,7 +157,10 @@ export function createDomain(deps: DomainDeps) {
       the day after its last invoice's through-date (its stored period end,
       #1350, else MAX invoice_items.date_to,
       all statuses — a draft's entries are attached too). First invoice: the
-      earliest finished, unbilled entry date. Null when the client has neither. */
+      earliest finished, unbilled entry date. Null when the client has neither.
+      #1560: entries the user excluded from that invoice stay unbilled and
+      can predate the continuation day — the range reaches back to the
+      earliest unbilled day instead of skipping them for good. */
   function clientRestFrom(clientId: number): string | null {
     /* #1350: an invoice's stored period end wins over its last line date —
        a period ending Friday continues Saturday, not the day after the last
@@ -166,8 +169,12 @@ export function createDomain(deps: DomainDeps) {
       `SELECT MAX(COALESCE(i.period_to, ii.date_to)) AS last_to FROM invoice_items ii
        JOIN invoices i ON i.id = ii.invoice_id
        WHERE i.client_id = ?`).get(clientId) as any;
-    if (last?.last_to) return addDays(String(last.last_to), 1);
-    return clientUnbilledSpan(clientId)?.first ?? null; /* #1081: wall day */
+    const firstUnbilled = clientUnbilledSpan(clientId)?.first ?? null; /* #1081: wall day */
+    if (last?.last_to) {
+      const after = addDays(String(last.last_to), 1);
+      return firstUnbilled && firstUnbilled < after ? firstUnbilled : after;
+    }
+    return firstUnbilled;
   }
 
   /** Per-client finished, unbilled time with invoice rounding applied (#328).
