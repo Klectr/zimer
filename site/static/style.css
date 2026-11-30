@@ -1103,6 +1103,9 @@ body.app-fixed .ui-shell-main { min-height: 0; }
 .inv-lines-edit th:nth-child(4), .inv-lines-edit th:nth-child(5) { padding-right: calc(var(--spacing-sm) + 10px); }
 .inv-lines-edit .cell-input.num { display: block; margin-left: auto; }
 .inv-lines-edit tr.is-excluded td:not(:first-child) { opacity: .5; }
+/* The checkbox's 2px top margin is for top-aligned labels; table cells
+   center vertically, so drop it to keep the box on the row's midline. */
+.inv-lines-edit td:first-child .ui-checkbox { margin: 0; }
 .inv-summary-actions { display: flex; flex-direction: column; gap: var(--spacing-xs); margin-top: var(--spacing-sm); }
 .inv-send-note { text-align: center; color: var(--color-text-tertiary); font-size: var(--font-size-sm); margin: var(--spacing-xs) 0 0; }
 .inv-more { margin-top: var(--spacing-sm); }

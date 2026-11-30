@@ -63,7 +63,7 @@ export interface WizardLine {
   amount: string;
   dateFrom?: string;
   dateTo?: string;
-  /** Formatted range shown beside the include checkbox. */
+  /** Formatted range shown in the Date column. */
   dateLabel?: string;
   entryIds: (number | string)[];
 }

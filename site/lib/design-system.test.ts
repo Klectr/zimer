@@ -313,6 +313,7 @@ describe("new-zinvoice layout (#1202 parity)", () => {
     expect(css).toContain(".inv-lines-edit th:nth-child(4), .inv-lines-edit th:nth-child(5) { padding-right: calc(var(--spacing-sm) + 10px); }");
     expect(css).toContain(".inv-lines-edit .cell-input.num { display: block; margin-left: auto; }");
     expect(css).toContain(".inv-lines-edit tr.is-excluded td:not(:first-child) { opacity: .5; }");
+    expect(css).toContain(".inv-lines-edit td:first-child .ui-checkbox { margin: 0; }");
   });
 });
 
