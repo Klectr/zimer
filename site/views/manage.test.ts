@@ -33,9 +33,9 @@ describe("manage tooltips (#486)", () => {
   test("project delete/add use data-tip, not native title", () => {
     const html = dialogHtml();
     expect(html).toContain('data-tip="Delete project"');
-    /* The list scrolls, so the tooltip anchors to the button's right edge
-       instead of centering past the list's side. */
-    expect(html).toContain('class="ui-icon-btn ui-icon-btn-danger tip-right"');
+    /* The project list scrolls (list({ scroll: true })), which anchors
+       row-action tooltips right; the button itself needs no tip-right. */
+    expect(html).toContain('<div class="ui-list ui-list-scroll">');
     expect(html).toContain('data-tip="Add project"');
     expect(html).not.toContain('title="Delete"');
     expect(html).not.toContain('title="Add project"');
@@ -592,7 +592,8 @@ describe("client dialog scrolling", () => {
   test("the dialog is fixed-height and clips; panels and the project list scroll", () => {
     expect(css).toContain(".settings-dialog:has(.cd-tabbed) { height: min(600px, calc(100dvh - 64px)); overflow: hidden; display: flex; flex-direction: column; }");
     expect(css).toContain(".cd-tabbed .ui-tab-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto;");
-    expect(css).toContain(".cd-tabbed #client-dialog-projects .ui-list { min-height: 0; overflow-x: hidden; overflow-y: auto; }");
+    expect(dialogHtml()).toContain('<div class="ui-list ui-list-scroll">');
+    expect(css).toContain(".ui-list-scroll { min-height: 0; overflow-x: hidden; overflow-y: auto; }");
     expect(css).toMatch(/\.cd-foot \{ flex: none;[^}]*margin-top: auto;/);
   });
 });

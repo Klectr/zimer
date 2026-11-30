@@ -1,6 +1,7 @@
 import { esc, safeCssColor } from "../lib/format";
 import { icon } from "../lib/icons";
 import { entryRow } from "./rows";
+import { list } from "./list";
 
 export interface WeekEntry {
   title: string;
@@ -59,8 +60,7 @@ function agendaDay(day: WeekDay): string {
     day.entries.length === 0
       ? `<div class="ui-row-meta">No entries</div>` +
         (day.logHref ? ` <a class="ui-btn ui-btn-ghost ui-btn-sm" href="${esc(day.logHref)}">Log time</a>` : "")
-      : `<div class="ui-list">` +
-        day.entries
+      : list({ rows: day.entries
           .map((e) =>
             entryRow({
               title: e.title,
@@ -71,9 +71,7 @@ function agendaDay(day: WeekDay): string {
               mark: e.invoiced ? "Zinvoiced" : undefined,
               attrs: e.attrs,
             }),
-          )
-          .join("") +
-        `</div>`;
+          ) });
   return `<section class="ui-agenda-day"${day.date ? ` data-date="${esc(day.date)}"` : ""}>${dayHead(day)}${entries}</section>`;
 }
 

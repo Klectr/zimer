@@ -16,6 +16,7 @@ import { button } from "../ui/button.ts";
 import { card } from "../ui/card.ts";
 import { clientTable, type ClientTableRow } from "../ui/client-table.ts";
 import { clientRow } from "../ui/rows.ts";
+import { list } from "../ui/list.ts";
 import { dayTargetSecs } from "../lib/domain.ts"; /* #908: daily target setting */
 import { appHeader } from "../ui/app-header.ts";
 import { iconButton } from "../ui/icon-button.ts";
@@ -244,7 +245,7 @@ export function createManageViews(deps: ManageViewDeps) {
 
   const projectRow = (p: any) => clientRow({
     name: p.name,
-    actions: `<form method="post" action="/projects/${p.id}/delete" class="inline" hx-post="/projects/${p.id}/delete" hx-target="#client-dialog-projects" hx-swap="outerHTML">${iconButton({ icon: "delete", label: `Delete project ${p.name}`, tip: "Delete project", danger: true, className: "tip-right", type: "submit", attrs: `data-confirm="Delete project? Entries keep their history." data-confirm-label="Delete project"` })}</form>`,
+    actions: `<form method="post" action="/projects/${p.id}/delete" class="inline" hx-post="/projects/${p.id}/delete" hx-target="#client-dialog-projects" hx-swap="outerHTML">${iconButton({ icon: "delete", label: `Delete project ${p.name}`, tip: "Delete project", danger: true, type: "submit", attrs: `data-confirm="Delete project? Entries keep their history." data-confirm-label="Delete project"` })}</form>`,
   });
 
   const addProjectForm = (clientId: number | null) => `
@@ -269,9 +270,11 @@ export function createManageViews(deps: ManageViewDeps) {
       ${isClient ? "" : `<h3 class="ui-block-title">Projects</h3>`}
       ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
       ${addProjectForm(isClient ? sel.client.id : null)}
-      <div class="ui-list">
-        ${projectsOf(sel).map(projectRow).join("")}
-      </div>
+      ${list({
+        rows: projectsOf(sel).map(projectRow),
+        scroll: isClient,
+        emptyText: isClient ? "No projects yet. Add one above." : "No unassigned projects.",
+      })}
     </div>`;
   }
 

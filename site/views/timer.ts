@@ -11,6 +11,7 @@ import { iconButton } from "../ui/icon-button.ts";
 import { statStrip } from "../ui/stat.ts";
 import { repeatEntryForm, timerRunningCard, timerStartCard, todayEntriesCard } from "./timer-home.ts";
 import { targetBar } from "../ui/target-bar.ts";
+import { list } from "../ui/list.ts";
 import { invoiceMark } from "../ui/invoice-mark.ts";
 import { onWallDays, validTz, widenedWindow, type WallDay } from "../lib/wall.ts";
 import type { Entry } from "../lib/types.ts";
@@ -145,7 +146,7 @@ export function createTimerViews(deps: TimerViewDeps) {
        409s while a timer runs, so showing it then would be a silent no-op. */
     const canRepeat = !qRunning.get();
     return `${bar}
-      <div class="ui-list">${entries.map((e, i) => entryRow(e, i, canRepeat)).join("")}</div>`;
+      ${list({ rows: entries.map((e, i) => entryRow(e, i, canRepeat)) })}`;
   }
 
   /* #1121: the mock's stat-card row above the panes — today vs the
