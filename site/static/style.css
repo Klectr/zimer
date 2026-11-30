@@ -706,16 +706,21 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 @keyframes content-enter { from { opacity: 0; transform: translateY(16px); } }
 
 /* ---------------- global scrollbars (tonal, #191) ---------------- */
-/* Thin rounded tonal thumbs, transparent track — every scroll region
-   (calendar grid, lists, dialogs, page) inherits this. Pumpkin stays
-   reserved for CTAs, so thumbs use neutral fill/border tokens only. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-fill) transparent;
+/* Thin rounded tonal thumbs on a transparent track, the same in every
+   browser. Pumpkin stays reserved for CTAs, so thumbs use neutral
+   fill/border tokens only.
+   Chrome and Safari use the ::-webkit-scrollbar rules. The standard
+   scrollbar-width/-color properties go only to browsers without them
+   (Firefox): a browser that supports both ignores ::-webkit-scrollbar once
+   the standard ones are set, and Safari then falls back to its default
+   track-and-thumb bar because it lacks scrollbar-color. */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--color-fill) transparent; }
 }
-::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar { width: 10px; height: 10px; background: transparent; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
 ::-webkit-scrollbar-thumb {
   background-color: var(--color-fill);
   background-clip: padding-box;

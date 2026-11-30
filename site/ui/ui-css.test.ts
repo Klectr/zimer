@@ -397,3 +397,22 @@ describe("Zinvoice status-chip dates", () => {
     expect(css).toMatch(/@media \(hover: none\) \{\s*\.inv-status-note \{ display: block;/);
   });
 });
+
+/* Scrollbars: Chrome and Safari draw the tonal ::-webkit-scrollbar thumb.
+   The standard scrollbar-width/-color must stay scoped to browsers without
+   ::-webkit-scrollbar (Firefox): set globally, they make Chrome and Safari
+   ignore the custom thumb, and Safari (no scrollbar-color) falls back to its
+   default gray track-and-thumb bar. */
+describe("scrollbars", () => {
+  const css = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../static/style.css"), "utf8") as string;
+  test("standard scrollbar properties appear only inside the Firefox-only @supports block", () => {
+    const block = "@supports not selector(::-webkit-scrollbar) {\n  * { scrollbar-width: thin; scrollbar-color: var(--color-fill) transparent; }\n}";
+    expect(css).toContain(block);
+    const outside = css.replace(block, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(outside).not.toMatch(/scrollbar-(width|color)\s*:/);
+  });
+  test("the webkit thumb is the tonal fill on a transparent track", () => {
+    expect(css).toContain("::-webkit-scrollbar-track { background: transparent; }");
+    expect(css).toMatch(/::-webkit-scrollbar-thumb \{\n  background-color: var\(--color-fill\);/);
+  });
+});
