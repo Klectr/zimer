@@ -1440,7 +1440,7 @@ body.app-fixed .cal-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 /* Projects: the add form stays pinned above the list; only the list scrolls. */
 .cd-tabbed #cd-tabs-projects-panel:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
 .cd-tabbed #client-dialog-projects { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
-.cd-tabbed #client-dialog-projects .ui-list { min-height: 0; overflow-y: auto; }
+.cd-tabbed #client-dialog-projects .ui-list { min-height: 0; overflow-x: hidden; overflow-y: auto; }
 .cd-rate { max-width: 172px; }
 .cd-foot { flex: none; display: flex; align-items: center; gap: var(--spacing-sm); margin-top: auto; padding-top: var(--spacing-md); border-top: 1px solid var(--color-border-secondary); }
 .cd-foot form { margin: 0; }
