@@ -580,3 +580,16 @@ describe("client hover card follows the pointer", () => {
     expect(html).toMatch(/addEventListener\("focusin"[^]*?:focus-visible[^]*?c\.style\.left = ""; c\.style\.top = "";/);
   });
 });
+
+/* A long project list must not push the footer (Save client) out of view:
+   the tabbed dialog has a fixed, viewport-capped height and only the open
+   panel's content scrolls, with the add-project form pinned. */
+describe("client dialog scrolling", () => {
+  const css = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../static/style.css"), "utf8") as string;
+  test("the dialog is fixed-height and clips; panels and the project list scroll", () => {
+    expect(css).toContain(".settings-dialog:has(.cd-tabbed) { height: min(600px, calc(100dvh - 64px)); overflow: hidden; display: flex; flex-direction: column; }");
+    expect(css).toContain(".cd-tabbed .ui-tab-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto;");
+    expect(css).toContain(".cd-tabbed #client-dialog-projects .ui-list { min-height: 0; overflow-y: auto; }");
+    expect(css).toMatch(/\.cd-foot \{ flex: none;[^}]*margin-top: auto;/);
+  });
+});
