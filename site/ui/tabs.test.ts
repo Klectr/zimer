@@ -40,7 +40,10 @@ describe("colorSwatches", () => {
     expect(html).toContain('<legend class="ui-field-label">Color</legend>');
     expect(html).toContain('name="color" value="#60a5fa" aria-label="Blue" checked');
     expect(html).toContain('name="color" value="#fb923c" aria-label="Orange">');
-    expect(html).toContain('aria-label="Custom color" data-swatch-custom>');
+    /* The custom swatch carries the current color, never a placeholder: selecting
+       it without picking (cancelled picker, arrowing past) changes nothing. */
+    expect(html).toContain('value="#60a5fa" aria-label="Custom color" data-swatch-custom>');
+    expect(html).not.toContain("#ffffff");
   });
 
   test("a value outside the presets checks the custom swatch carrying it", () => {

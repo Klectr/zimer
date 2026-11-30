@@ -2173,6 +2173,17 @@ describe("web entry project_id validation (#1462)", () => {
     expect((db.query("SELECT client_id FROM projects WHERE name = 'Site'").get() as any).client_id).toBeNull();
   });
 
+  test("HTMX client delete works for names outside Latin-1 (curly apostrophe, CJK, emoji)", async () => {
+    for (const name of ["O’Neil", "日本 Ltd", "Party 🎉 Co"]) {
+      const { handleWeb, db } = setup() as any;
+      const id = (db.query("INSERT INTO clients (name) VALUES (?) RETURNING id").get(name) as any).id;
+      const req = new Request(`http://x/clients/${id}/delete`, { method: "POST", headers: { "HX-Request": "true" } });
+      const r = await handleWeb(req, new URL(req.url), `/clients/${id}/delete`, "POST");
+      expect(r!.status).toBe(200);
+      expect(JSON.parse(r!.headers.get("HX-Trigger")!)).toEqual({ "tk-toast": `${name} deleted` });
+    }
+  });
+
   test("plain client delete still redirects to /manage", async () => {
     const { handleWeb, db, client } = setup() as any;
     const req = new Request(`http://x/clients/${client.id}/delete`, { method: "POST" });
