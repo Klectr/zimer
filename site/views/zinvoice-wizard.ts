@@ -14,14 +14,15 @@ import { formSection, invoiceSummary, type SummaryLine } from "../ui/zinvoice-fo
  *  create actions. Presentational — the view computes the preview and the
  *  defaults; the wizard script keeps the preview in step with edits. */
 
-/** Shared header row for Zinvoice line tables (#526: scope="col").
- *  `select` prepends the wizard's include-checkbox column; the data
- *  columns stay identical to the sheet's. */
-export function lineItemsHeadRow(o: { select?: boolean } = {}): string {
-  const sel = o.select ? `<th scope="col" class="inv-col-inc"><span class="inv-col-inc-label">Include</span></th>` : "";
-  return `<tr>${sel}<th scope="col">Date</th><th scope="col">Description</th>` +
+/** Shared header row for Zinvoice line tables (#526: scope="col"). */
+export function lineItemsHeadRow(): string {
+  return `<tr><th scope="col">Date</th><th scope="col">Description</th>` +
     `<th scope="col" class="num">Hours</th><th scope="col" class="num">Rate</th>` +
     `<th scope="col" class="num">Amount</th></tr>`;
+}
+
+export function wizardLineItemsHeadRow(): string {
+  return lineItemsHeadRow().replace("<tr>", '<tr><th scope="col"><span class="ui-sr-only">Include</span></th>');
 }
 
 /** An info line (icon + sentence) inside a wizard step. */
@@ -62,7 +63,7 @@ export interface WizardLine {
   amount: string;
   dateFrom?: string;
   dateTo?: string;
-  /** Formatted range shown beside the include checkbox. */
+  /** Formatted range shown in the Date column. */
   dateLabel?: string;
   entryIds: (number | string)[];
 }
@@ -72,7 +73,7 @@ export interface WizardLine {
 function wizardLineRow(l: WizardLine, i: number): string {
   return `
         <tr>
-          <td class="inv-col-inc">${checkboxField({ id: `inc-${i}`, label: `Include ${l.description}`, bare: true, checked: true })}</td>
+          <td>${checkboxField({ id: `inc-${i}`, label: `Include ${l.description}`, bare: true, checked: true })}</td>
           <td><span class="inv-cell-dates">${esc(l.dateLabel ?? "")}</span><input type="hidden" name="g${i}_date_from" value="${esc(l.dateFrom ?? "")}"><input type="hidden" name="g${i}_date_to" value="${esc(l.dateTo ?? "")}"></td>
           <td><input type="text" name="g${i}_desc" value="${esc(l.description)}" class="cell-input" aria-label="Item description"></td>
           <td><input type="number" name="g${i}_hours" value="${esc(String(l.hours))}" min="0" step="0.01" class="cell-input num" aria-label="Hours"></td>
@@ -103,7 +104,7 @@ export function wizardLinesSection(o: WizardLinesOptions): string {
         ${intro}
         <input type="hidden" name="groups" value="${lines.length}">
         <div class="table-wrap"><table class="ui-table inv-lines-edit">
-          <thead>${lineItemsHeadRow({ select: true })}</thead>
+          <thead>${wizardLineItemsHeadRow()}</thead>
           <tbody>${lines.map(wizardLineRow).join("")}</tbody>
         </table></div>
         <div class="row">${button({ label: "Add manual line", icon: "add", variant: "ghost", attrs: "data-add-item" })}</div>${foot}` });
@@ -302,7 +303,7 @@ export const ZINVOICE_WIZARD_SCRIPT = `<script>(function(){
           if(t&&t.id==='inv-issue') deriveDue();
           if(t&&t.type==='checkbox'&&t.closest&&t.closest('#invoice-step2')){
             var tr=t.closest('tr');
-            if(tr) tr.querySelectorAll('input').forEach(function(inp){ if(inp!==t) inp.disabled=!t.checked; });
+            if(tr){ tr.classList.toggle('is-excluded',!t.checked); tr.querySelectorAll('input').forEach(function(inp){ if(inp!==t) inp.disabled=!t.checked; }); }
             recompute();
           }
         });
@@ -322,7 +323,7 @@ export const ZINVOICE_WIZARD_SCRIPT = `<script>(function(){
           var i=parseInt(groups.value,10)||0;
           var tr=document.createElement('tr');
           tr.innerHTML=
-            '<td class="inv-col-inc"><label class="ui-choice" for="inc-'+i+'"><input class="ui-checkbox" type="checkbox" id="inc-'+i+'" checked aria-label="Include line item"></label></td>'+
+            '<td><label class="ui-choice" for="inc-'+i+'"><input class="ui-checkbox" type="checkbox" id="inc-'+i+'" checked aria-label="Include line item"></label></td>'+
             '<td><input type="hidden" name="g'+i+'_date_from" value="">'+
             '<input type="hidden" name="g'+i+'_date_to" value=""></td>'+
             '<td><input type="text" name="g'+i+'_desc" class="cell-input" aria-label="Item description"></td>'+

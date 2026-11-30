@@ -301,6 +301,20 @@ describe("new-zinvoice layout (#1202 parity)", () => {
   test("editable lines stack on a narrow card instead of scrolling sideways", () => {
     expect(css).toMatch(/@container \(max-width: 479px\) \{[^]*?\.inv-lines-edit tr \{ display: grid;/);
   });
+
+  test("the wizard lines card takes the flexible width and the preview is the fixed supporting pane (#1556)", () => {
+    expect(css).toContain(".inv-new-grid { display: grid; grid-template-columns: minmax(0, 1fr) var(--layout-supporting-pane);");
+    expect(css).toContain(".inv-new-grid .ui-card.form-card { max-width: none; }");
+    expect(css).toContain(".inv-detail-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);");
+  });
+
+  test("line-table headers share an edge with the cell inputs and excluded rows dim (#1556)", () => {
+    expect(css).toContain(".inv-lines-edit th:nth-child(3) { padding-left: calc(var(--spacing-sm) + 10px); }");
+    expect(css).toContain(".inv-lines-edit th:nth-child(4), .inv-lines-edit th:nth-child(5) { padding-right: calc(var(--spacing-sm) + 10px); }");
+    expect(css).toContain(".inv-lines-edit .cell-input.num { display: block; margin-left: auto; }");
+    expect(css).toContain(".inv-lines-edit tr.is-excluded td:not(:first-child) { opacity: .5; }");
+    expect(css).toContain(".inv-lines-edit td:first-child .ui-checkbox { margin: 0; }");
+  });
 });
 
 describe("settings layout (#1202 parity)", () => {
@@ -376,5 +390,26 @@ describe("radius scale (#1215)", () => {
     for (const sel of [".cal-first-run", ".internal-notes", ".payment-proof", ".form-info"]) {
       expect(declarations(ruleBlock(sel)).get("border-radius")).toBe("var(--radius-lg)");
     }
+  });
+});
+
+describe("app content column cap (#1555)", () => {
+  test("shell main is capped at the layout token, centered", () => {
+    expect(css).toContain("--layout-content-max: 1600px;");
+    const main = declarations(ruleBlock(".ui-shell-main > main"));
+    // border-box comes from the global reset; no per-rule override needed.
+    expect(main.has("box-sizing")).toBe(false);
+    expect(main.get("width")).toBe("100%");
+    expect(main.get("max-width")).toBe("var(--layout-content-max)");
+    expect(main.get("margin-inline")).toBe("auto");
+  });
+  test("fixed-viewport pages (Calendar) stay uncapped so the scroll region reaches the window edge", () => {
+    expect(declarations(ruleBlock("body.app-fixed main")).get("max-width")).toBe("none");
+  });
+  test("trial banner copy insets to the centered content column", () => {
+    expect(declarations(ruleBlock(".trial-banner")).get("padding")).toContain("(100% - var(--layout-content-max)) / 2");
+  });
+  test("print keeps no cap", () => {
+    expect(css).toContain("main, .ui-shell-main > main { max-width: none; padding: 0; }");
   });
 });

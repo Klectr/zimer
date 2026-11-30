@@ -34,10 +34,6 @@ function timerPage(): string {
     demoBanner: () => "",
     projectOptions: () => "",
     projectOptionRows: () => [],
-    revenueTotals: () => ({ invoiced: 0, paid: 0, outstanding: 0 }),
-    revenueMonthly: () => [],
-    revenueByClient: () => [],
-    revenueOverdue: () => [],
     dayTargetSecs: () => 8 * 3600,
   };
   return createTimerViews(deps as any).dashboardPage();

@@ -1,5 +1,37 @@
 import { describe, expect, test } from "bun:test";
-import { ZINVOICE_WIZARD_SCRIPT } from "./zinvoice-wizard.ts";
+import { lineItemsHeadRow, wizardLineItemsHeadRow, wizardLinesSection, ZINVOICE_WIZARD_SCRIPT } from "./zinvoice-wizard.ts";
+
+describe("wizard lines table structure (#1556)", () => {
+  test("the wizard head row leads with a screen-reader-only Include column; the shared row is unchanged", () => {
+    const head = wizardLineItemsHeadRow();
+    expect(head.startsWith('<tr><th scope="col"><span class="ui-sr-only">Include</span></th><th scope="col">Date</th>')).toBe(true);
+    expect(head.match(/<th/g)?.length).toBe(6);
+    expect(lineItemsHeadRow().match(/<th/g)?.length).toBe(5);
+    expect(lineItemsHeadRow()).not.toContain("Include");
+  });
+
+  test("the include checkbox sits in its own cell, apart from the date range", () => {
+    const html = wizardLinesSection({ lines: [{ description: "Design work", hours: 2, rate: 85, amount: "$170.00", dateFrom: "2026-11-24", dateTo: "2026-11-24", dateLabel: "Nov 24", entryIds: [7] }] });
+    expect(html).toContain('aria-label="Include Design work"></label></td>');
+    expect(html).toContain('<td><span class="inv-cell-dates">Nov 24</span>');
+    expect(html).not.toContain('</label><span class="inv-cell-dates">');
+  });
+
+  test("a rendered line row has six cells in header order: include, date, description, hours, rate, amount", () => {
+    const html = wizardLinesSection({ lines: [{ description: "Design work", hours: 2, rate: 85, amount: "$170.00", dateFrom: "2026-11-24", dateTo: "2026-11-24", dateLabel: "Nov 24", entryIds: [7] }] });
+    const row = html.slice(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
+    expect(row.match(/<td/g)?.length).toBe(6);
+    const order = ['aria-label="Include Design work"', 'inv-cell-dates', 'name="g0_desc"', 'name="g0_hours"', 'name="g0_rate"', "inv-row-amount"];
+    const idx = order.map((s) => row.indexOf(s));
+    expect(idx.every((n) => n >= 0)).toBe(true);
+    expect([...idx].sort((a, b) => a - b)).toEqual(idx);
+  });
+
+  test("unchecking a line marks its row excluded, and manual lines use the same cell split", () => {
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("tr.classList.toggle('is-excluded',!t.checked)");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain('aria-label="Include line item"></label></td>');
+  });
+});
 
 /* The script used to live in a TS template literal where "\B" and "\d" lost
    their backslash, shipping /B(?=(d{3})+(?!d))/ — no thousands separators
