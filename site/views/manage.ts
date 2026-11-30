@@ -304,7 +304,7 @@ export function createManageViews(deps: ManageViewDeps) {
       clientSettingsForm(c) +
       tabPanel({ id: CD_TABS, item: "projects", selected: false, content: projectsBlock(sel) }) +
       `<div class="cd-foot">
-        <form method="post" action="/clients/${c.id}/delete">
+        <form method="post" action="/clients/${c.id}/delete" hx-post="/clients/${c.id}/delete" hx-swap="none">
           ${button({ label: "Delete client", variant: "ghost", danger: true, type: "submit", attrs: 'data-confirm="Delete this client? Its projects move to No client." data-confirm-label="Delete client"' })}
         </form>
         <span class="cd-foot-spacer"></span>
@@ -454,6 +454,8 @@ export function createManageViews(deps: ManageViewDeps) {
             if(window.tkSnackbar) window.tkSnackbar("Client settings saved");
             closeClientDialog(false);
           }
+          if(/\\/clients\\/\\d+\\/delete$/.test(pi.requestPath||"") && e.detail.successful && (cfg.verb||"").toLowerCase()==="post")
+            closeClientDialog(true);
         });
         /* #1344: client rows are focusable; Enter or Space opens them like a button. */
         document.addEventListener("keydown", function(ev){

@@ -2157,6 +2157,31 @@ describe("web entry project_id validation (#1462)", () => {
     expect(JSON.parse(r!.headers.get("HX-Trigger")!)).toEqual({ "tk-toast": "That client no longer exists" });
   });
 
+  test("HTMX client delete: no redirect — the table and counts swap out of band and the toast names the client", async () => {
+    const { handleWeb, db, client } = setup() as any;
+    db.query("INSERT INTO projects (client_id, name) VALUES (?, 'Site')").run(client.id);
+    const req = new Request(`http://x/clients/${client.id}/delete`, { method: "POST", headers: { "HX-Request": "true" } });
+    const r = await handleWeb(req, new URL(req.url), `/clients/${client.id}/delete`, "POST");
+    expect(r!.status).toBe(200);
+    expect(r!.headers.get("Location")).toBeNull();
+    expect(JSON.parse(r!.headers.get("HX-Trigger")!)).toEqual({ "tk-toast": "Bytebot deleted" });
+    const body = await r!.text();
+    expect(body).toContain('id="client-table-card" hx-swap-oob="true"');
+    expect(body).toContain('id="mg-sub" hx-swap-oob="true"');
+    expect(body).not.toContain("Bytebot");
+    expect(db.query("SELECT id FROM clients WHERE id = ?").get(client.id)).toBeNull();
+    expect((db.query("SELECT client_id FROM projects WHERE name = 'Site'").get() as any).client_id).toBeNull();
+  });
+
+  test("plain client delete still redirects to /manage", async () => {
+    const { handleWeb, db, client } = setup() as any;
+    const req = new Request(`http://x/clients/${client.id}/delete`, { method: "POST" });
+    const r = await handleWeb(req, new URL(req.url), `/clients/${client.id}/delete`, "POST");
+    expect(r!.status).toBe(302);
+    expect(r!.headers.get("Location")).toBe("/manage");
+    expect(db.query("SELECT id FROM clients WHERE id = ?").get(client.id)).toBeNull();
+  });
+
   test("POST /projects/:id/delete for a nonexistent project is 404 (#1474)", async () => {
     const { handleWeb } = setup();
     const req = new Request("http://x/projects/999/delete", { method: "POST" });
