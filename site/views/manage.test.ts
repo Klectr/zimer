@@ -558,6 +558,11 @@ describe("client dialog tabs", () => {
     expect(views.clientDialogProjects({ kind: "none" })).not.toContain("cd-tabs-projects-count");
   });
 
+  test("Delete client posts over HTMX without a swap, and the page closes the dialog on success", () => {
+    expect(dialogHtml()).toContain('<form method="post" action="/clients/1/delete" hx-post="/clients/1/delete" hx-swap="none">');
+    expect(pageHtml()).toContain('if(/\\/clients\\/\\d+\\/delete$/.test(pi.requestPath||"") && e.detail.successful && (cfg.verb||"").toLowerCase()==="post")\n            closeClientDialog(true);');
+  });
+
   test("the No client dialog stays untabbed with its Projects heading", () => {
     const { db } = testDb();
     const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
