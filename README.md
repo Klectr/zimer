@@ -32,30 +32,47 @@ Self-hostable time tracker — timer → invoice. One Bun server, one SQLite fil
 
 ## Features
 
-- **Timer** — one-tap start/stop, live elapsed, notes, projects.
-- **Calendar** — Toggl-style week grid, drag to create entries, edit in place.
-- **Invoicing** — pick a date range, edit line items, draft → sent → paid, download the PDF. Sent invoices are frozen snapshots.
-- **Revenue** — totals, trailing-12-month chart, per-client breakdown.
-- **Public invoice links** — read-only shareable page per invoice (optional Stripe payment link).
-- **Browser extension** — start/stop timers from the Chrome / Edge / Brave toolbar, no build step.
-- **Check for updates** — in-app, from the signed release feed.
-- Your data is one SQLite file. Back it up, move it, done.
+- **Timer**: one-tap start/stop with live elapsed time, a description, and a project. Your timer and today's entries sit side by side, with today, this week, and unbilled totals above them.
+- **Calendar**: a week grid in your client colors. Drag to log time, click an entry to edit it. On phones it becomes a day-by-day agenda.
+- **Zinvoices**: pick a billing period, edit the line items, and move each one draft → sent → paid. Download a clean PDF with your logo and payment instructions. Sent Zinvoices are frozen snapshots.
+- **Clients**: one table with hours this month, unbilled, outstanding, and when you last tracked. Each client's dialog has Billing (rate, payment terms, color), Projects, and Contact tabs.
+- **Billable or not**: uncheck Billable on an entry and it still counts toward your day and week, but never lands on a Zinvoice.
+- **Times stay where you worked them**: each entry keeps the time zone it was logged in.
+- **Public Zinvoice links**: a read-only page per Zinvoice your client can open, with an optional Stripe payment link.
+- **Your data**: one SQLite file. Full backup and CSV exports from Settings.
+- **Browser extension**: start and stop timers from the Chrome, Edge, or Brave toolbar. No build step.
+- **Check for updates** in the app, from the signed release feed.
+- Works on phones: a bottom tab bar, stacked cards, and the agenda calendar.
 
 ## Screenshots
 
-*All screenshots use fictional demo data — the app ships with a one-click sample workspace.*
+*All screenshots use fictional demo data. The app ships with a one-click sample workspace.*
 
-**Timer** — start/stop card, today's entries, live revenue pane.
+**Timer**: today at a glance, the timer, and today's entries.
 
-![zimer timer page](docs/assets/screenshot-timer.png)
+![Zimer timer page](docs/assets/screenshot-timer.png)
 
-**Calendar** — week grid with entries, per-day totals, this-week summary.
+**Calendar**: the week in client colors, with per-day and per-client totals.
 
-![zimer calendar page](docs/assets/screenshot-calendar.png)
+![Zimer calendar page](docs/assets/screenshot-calendar.png)
 
-**Invoices** — unbilled time per client, draft → sent → paid pipeline.
+**Zinvoices**: outstanding, drafts, and paid this month, with a status chip that says what's next.
 
-![zimer invoices page](docs/assets/screenshot-invoices.png)
+![Zimer Zinvoices page](docs/assets/screenshot-invoices.png)
+
+**Clients**: one row per client. Click a row to edit its billing, projects, and contact details.
+
+![Zimer clients page](docs/assets/screenshot-clients.png)
+
+![Zimer client dialog with Billing, Projects and Contact tabs](docs/assets/screenshot-client-dialog.png)
+
+**On your phone**
+
+<p>
+  <img src="docs/assets/screenshot-mobile-timer.png" alt="Zimer timer on a phone" width="250" />
+  <img src="docs/assets/screenshot-mobile-calendar.png" alt="Zimer calendar agenda on a phone" width="250" />
+  <img src="docs/assets/screenshot-mobile-invoices.png" alt="Zimer Zinvoices on a phone" width="250" />
+</p>
 
 ## Install
 
@@ -94,17 +111,22 @@ Chrome / Edge / Brave:
 | `HOST`                         | `127.0.0.1`    | bind address                                  |
 | `DATA_DIR`                     | `site/data`    | SQLite file + token live here                 |
 | `TIMEKEEP_TOKEN`               | auto-generated | shared secret for API + login                 |
+| `PUBLIC_BASE_URL`              | request origin | base URL for shared Zinvoice links (set it behind a proxy) |
+| `TZ`                           | system zone    | decides when "today" starts; see Notes        |
+
+The hosted, multi-account mode (`HOSTED=1`, Stripe billing, backups) is configured separately; see [docs/hosted-ops.md](docs/hosted-ops.md).
 
 ## Notes
 
-- Times are stored as UTC ISO strings; the site renders them in the server's local timezone. If you host on a VPS in another timezone, set `TZ` for the process (e.g. `TZ=America/Chicago bun run ./site/server.ts`).
-- Back up `data/timekeep.db` — that's the entire app state.
+- Each entry keeps the time zone it was logged in, so 8–5 worked in California still reads 8–5 when you open Zimer in Florida. The server's time zone decides when "today" and "this week" start, so if you host on a VPS in another zone, set `TZ` for the process (e.g. `TZ=America/Chicago bun run ./site/server.ts`).
+- Back up `timekeep.db` in your `DATA_DIR`. That's the entire app state. Settings → Your data also downloads a full backup.
 
 ## Layout
 
 ```
 zimer/
-├── AGENTS.md            # the always-known rules: Bun-only, M3 dark, workflows
+├── AGENTS.md            # the always-known rules: Bun-only, design, workflows
+├── DESIGN.md            # the design system: tokens, scales, component rules
 ├── PLAN.md              # the plan: architecture, API contract, milestones
 ├── CHANGELOG.md         # what's new, newest first
 ├── LICENSE              # Elastic License 2.0 (source-available)
@@ -117,8 +139,11 @@ zimer/
 │   ├── stripe.ts        # optional Stripe payment link on invoices
 │   ├── routes/          # web.ts (HTMX pages), api.ts (JSON API)
 │   ├── views/           # timer, calendar, invoices, manage, public pages
+│   ├── ui/              # reusable components: tabs, list, fields, dialogs, ...
 │   ├── lib/             # auth, revenue, icons, updates, ...
-│   └── static/          # style.css, dialog.js, shortcut.js, ...
+│   └── static/          # style.css, dialog.js, controls.js, ...
+├── stories/             # Zandbox stories for the site/ui components
+├── zandbox.config.ts    # registers the stories
 └── extension/           # Manifest V3, no build step: manifest.json, popup.html, popup.js, bg.js
 ```
 
@@ -127,15 +152,21 @@ zimer/
 Bun only — no npm/npx/yarn/pnpm/Docker.
 
 ```sh
-bun test        # must finish with 0 failures
+bun run dev       # the app on http://127.0.0.1:3000
+bun run zandbox   # the component workbench on http://127.0.0.1:8935
+bun test          # must finish with 0 failures
 ```
+
+New UI pieces are components in `site/ui/` with a Zandbox story in `stories/`. Build and check them there before a page uses them.
 
 Every change goes issue → early PR → test evidence → merge. See [docs/workflow.md](docs/workflow.md).
 
 ## Docs
 
 - [AGENTS.md](AGENTS.md) — architecture, hard rules, design philosophy, settled decisions, workflows
-- [docs/design-system.md](docs/design-system.md) — the M3 Expressive spec the UI follows
+- [DESIGN.md](DESIGN.md) — the design system the UI follows: tokens, scales, components
+- [docs/design-system.md](docs/design-system.md) — the previous Material 3 spec, kept as history
+- [docs/hosted-ops.md](docs/hosted-ops.md) — running the hosted, multi-account mode
 - [docs/workflow.md](docs/workflow.md) — the issue → PR change process
 - [PLAN.md](PLAN.md) — original plan: architecture, API contract, milestones
 - [CHANGELOG.md](CHANGELOG.md) — release notes
