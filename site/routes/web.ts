@@ -92,6 +92,7 @@ export interface WebTenant {
 function csrfBlockedPage(): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#08090a">
+  <meta name="robots" content="noindex">
   <title>Request blocked · Zimer</title>
   <link rel="stylesheet" href="${staticUrl("style.css")}">
   <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}"><link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}"></head>

@@ -1649,6 +1649,8 @@ describe("logout and CSRF guard (#912)", () => {
     expect(res.status).toBe(403);
     const body = await res.text();
     expect(body).toContain("Request blocked");
+    /* #1575: the blocked page is a dead end — noindex like login/signup. */
+    expect(body).toContain('<meta name="robots" content="noindex">');
     /* #1571: the CSRF page head carries the PNG favicon pair, not logo.svg. */
     expect(body).toContain('href="/static/favicon-32.png?v=');
     expect(body).toContain('rel="apple-touch-icon" href="/static/alien-180.png?v=');

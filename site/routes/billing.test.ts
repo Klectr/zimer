@@ -92,6 +92,8 @@ describe("#736: billing wall page + subscription gate", () => {
     expect(res.status).toBe(200);
     const body = await res.text();
     expect(body).toContain("Your trial ended");
+    /* #1575: the wall is a dead-end page — noindex like login/signup. */
+    expect(body).toContain('<meta name="robots" content="noindex">');
     /* #783: no Stripe customer yet -> Subscribe posts to checkout, not the
        portal (the old portal link 409'd with no way to subscribe). */
     expect(body).toContain('action="/billing/checkout"');
