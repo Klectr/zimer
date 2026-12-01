@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Statement } from "bun:sqlite";
 import { themeCss, themeKey } from "../lib/theme.ts";
-import { createLayoutViews, trialBannerHtml, posthogSnippet } from "./layout.ts";
+import { createLayoutViews, trialBannerHtml, posthogSnippet, themeColorMeta } from "./layout.ts";
 import type { Billing } from "../lib/billing.ts";
 
 const noRunning = { get: () => null } as unknown as Statement;
@@ -226,6 +226,40 @@ describe("createLayoutViews trialBanner thunk", () => {
   test("no banner markup when the thunk is omitted", () => {
     const { layout } = createLayoutViews(noRunning);
     expect(layout("Today", "<p>body</p>", "timer", true)).not.toContain("trial-banner");
+  });
+});
+
+describe("theme-color follows Appearance (#1602)", () => {
+  test("dark keeps the dark layout color; no appearance thunk defaults to dark", () => {
+    expect(themeColorMeta("dark")).toBe('<meta name="theme-color" content="#08090a">');
+    const { layout } = createLayoutViews(noRunning);
+    expect(layout("T", "body")).toContain('<meta name="theme-color" content="#08090a">');
+  });
+  test("light emits the light layout color and no dark one", () => {
+    expect(themeColorMeta("light")).toBe('<meta name="theme-color" content="#ffffff">');
+    const { layout } = createLayoutViews(noRunning, undefined, undefined, undefined, undefined, () => "light");
+    const html = layout("T", "body");
+    const head = html.slice(0, html.indexOf("</head>"));
+    expect(head).toContain('<meta name="theme-color" content="#ffffff">');
+    expect(head).not.toContain("#08090a");
+  });
+  test("system emits exactly the two media-scoped metas and nothing else", () => {
+    expect(themeColorMeta("system")).toBe(
+      '<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">' +
+      '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a">'
+    );
+    const { layout } = createLayoutViews(noRunning, undefined, undefined, undefined, undefined, () => "system");
+    expect(layout("T", "body")).toContain(themeColorMeta("system"));
+  });
+  test("the tk-scheme listener rebuilds the theme-color metas on a live Appearance switch", () => {
+    const { layout } = createLayoutViews(noRunning);
+    const html = layout("T", "body");
+    expect(html).toContain(`document.querySelectorAll('meta[name="theme-color"]')`);
+    expect(html).toContain("['(prefers-color-scheme: light)','#ffffff']");
+    expect(html).toContain("v==='light'?'#ffffff':'#08090a'");
+  });
+  test("an unknown scheme falls back to dark", () => {
+    expect(themeColorMeta("bogus")).toBe('<meta name="theme-color" content="#08090a">');
   });
 });
 
