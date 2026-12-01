@@ -38,7 +38,22 @@
   function withTz(u) { return TZ ? u + (u.indexOf("?") < 0 ? "?" : "&") + "tz=" + encodeURIComponent(TZ) : u; }
 
   /* ---------- fetching ---------- */
-  function getHtml(u) { return fetch(withTz(u)).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.text(); }); }
+  /* #1595: raw fetch is not HTMX, so nothing else honors the guard's
+     HX-Redirect bounce (expired session → /login, billing gate →
+     /billing). Send HX-Request so the guard answers 401 + HX-Redirect
+     instead of a 302 the fetch silently follows, and follow the
+     redirect by hand instead of swapping that page into the calendar. */
+  var navigating = false;
+  function bounceTarget(r) {
+    var redir = r.headers && r.headers.get ? r.headers.get("HX-Redirect") : null;
+    if (redir) return redir;
+    return r.status === 401 ? "/login" : null;
+  }
+  function bounced(r) { var t = bounceTarget(r); if (t) { navigating = true; location.href = t; } return !!t; }
+  function bailIfBounced(r) { if (bounced(r)) throw "zimer-bounced"; }
+  function isBail(ex) { return ex === "zimer-bounced"; }
+  var HX = { "HX-Request": "true" };
+  function getHtml(u) { return fetch(withTz(u), { headers: HX }).then(function (r) { bailIfBounced(r); if (!r.ok) throw new Error(String(r.status)); return r.text(); }); }
   function daysUrl(from, n) { return "/partial/cal/days?from=" + from + "&n=" + n; }
 
   /* ---------- the Day timeline ---------- */
@@ -364,6 +379,7 @@
   }
   /* re-render what changed: the touched days (and the night before them) or the week */
   function refresh(aMin, bMin) {
+    if (navigating) return Promise.resolve();
     if (mode === "week") return loadWeek(weekSun);
     var fromD = ymdOf(Math.floor(aMin / 1440) - 1), toD = ymdOf(Math.floor((bMin - 1) / 1440));
     if (fromD < first) fromD = first; if (toD > last) toD = last;
@@ -388,11 +404,12 @@
     fd.set("description", card.dataset.desc || "");
     fd.set("project_id", card.dataset.projectId || "");
     timesOf(a, b, card.dataset.tz, fd);
-    return fetch("/entries/" + card.dataset.eid, { method: "POST", body: fd }).then(function (r) {
+    return fetch("/entries/" + card.dataset.eid, { method: "POST", body: fd, headers: HX }).then(function (r) {
+      bailIfBounced(r);
       /* #1581: the server refuses a time that lands on another entry; the
          re-render below puts the card back */
       if (!r.ok) return r.text().then(function (t) { throw new Error(r.status === 409 ? t : "Couldn’t save — try again."); });
-    }).catch(function (ex) { if (window.tkSnackbar) window.tkSnackbar(ex.message); }).then(function () { return refresh(Math.min(a, oa), Math.max(b, ob)); }).then(function () {
+    }).catch(function (ex) { if (!isBail(ex) && window.tkSnackbar) window.tkSnackbar(ex.message); }).then(function () { return refresh(Math.min(a, oa), Math.max(b, ob)); }).then(function () {
       /* keyboard edits keep focus on the card through the re-render */
       if (!refocus) return;
       var c = root.querySelector('.ui-entry-card[data-eid="' + card.dataset.eid + '"]');
@@ -609,21 +626,23 @@
     var oa = a, ob = b;
     if (dMode === "edit") { timesOf(a, b, editCard.dataset.tz, fd); oa = +editCard.dataset.a; ob = +editCard.dataset.b; }
     else timesOf(a, b, TZ, fd);
-    fetch(dMode === "create" ? "/entries" : "/entries/" + editCard.dataset.eid, { method: "POST", body: fd }).then(function (r) {
+    fetch(dMode === "create" ? "/entries" : "/entries/" + editCard.dataset.eid, { method: "POST", body: fd, headers: HX }).then(function (r) {
+      bailIfBounced(r);
       if (r.status === 409) return r.text().then(function (t) { throw new Error(t); }); /* #1581 */
       if (!r.ok) throw new Error(r.status === 403 ? "This time is Zinvoiced and can’t be edited." : "Couldn’t save — try again.");
       close(); return refresh(Math.min(a, oa), Math.max(b, ob));
-    }).catch(function (ex) { saving = false; saveBtn.disabled = false; fail(ex.message); });
+    }).catch(function (ex) { if (isBail(ex)) return; saving = false; saveBtn.disabled = false; fail(ex.message); });
   });
   delBtn.addEventListener("click", function () {
     /* #464: the shared confirm dialog */
     window.tkConfirm("Delete this entry? This cannot be undone.", "Delete entry").then(function (ok) {
       if (!ok) return;
       var a = +editCard.dataset.a, b = +editCard.dataset.b;
-      fetch("/entries/" + editCard.dataset.eid, { method: "DELETE" }).then(function (r) {
+      fetch("/entries/" + editCard.dataset.eid, { method: "DELETE", headers: HX }).then(function (r) {
+        bailIfBounced(r);
         if (!r.ok && r.status !== 404) throw new Error("Couldn’t delete — try again."); /* #1478: gone already is fine */
         close(); refresh(a, b);
-      }).catch(function (ex) { fail(ex.message); });
+      }).catch(function (ex) { if (!isBail(ex)) fail(ex.message); });
     });
   });
 
