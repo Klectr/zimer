@@ -41,7 +41,7 @@ whatever URL you self-host (localhost, home server, VPS — runtime host permiss
 - `POST /api/timer/start` `{ description?, project_id? }` → `201 entry` (`409` if one running)
 - `POST /api/timer/stop` → `200 entry` (`404` if none running)
 - `GET /api/entries?from=ISO&to=ISO` → `entry[]` (each with `duration_seconds`)
-- `PATCH /api/entries/:id` `{ description?, project_id?, start_time?, end_time? }`
+- `PATCH /api/entries/:id` `{ description?, project_id?, start_time?, end_time? }` — 409 `{ error }` if the new times overlap another entry (#1581); an edit that keeps the times is never refused
 - `DELETE /api/entries/:id` → `204`
 - `GET/POST /api/clients`, `DELETE /api/clients/:id`
 - `GET/POST /api/projects`, `DELETE /api/projects/:id`

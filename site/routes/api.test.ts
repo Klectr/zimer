@@ -1166,6 +1166,25 @@ describe("API entry project_id validation (#1458)", () => {
     expect(projectOf(1)).toBeNull();
   });
 
+  /* #1581: entries never overlap */
+  test("PATCH /api/entries/:id onto another entry is a 409 and saves nothing", async () => {
+    const { call } = entryTenant();
+    const created = await call("POST", "/api/timer/start", {});
+    await call("POST", "/api/timer/stop", {});
+    const id = (await created.json()).id;
+    /* entry 1 is 14:00–15:00 on Oct 7; move the new one across it */
+    const res = await call("PATCH", `/api/entries/${id}`, { start_time: "2026-10-07T14:30:00Z", end_time: "2026-10-07T15:30:00Z" });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toContain("overlaps another entry");
+    const ok = await call("PATCH", `/api/entries/${id}`, { start_time: "2026-10-07T15:00:00Z", end_time: "2026-10-07T16:00:00Z" });
+    expect(ok.status).toBe(200);
+  });
+
+  test("PATCH /api/entries/:id that keeps the times is never refused", async () => {
+    const { call } = entryTenant();
+    expect((await call("PATCH", "/api/entries/1", { description: "Renamed" })).status).toBe(200);
+  });
+
   test("PATCH /api/entries/:id with an existing project_id stores it; null clears it", async () => {
     const { call, projectOf } = entryTenant();
     let res = await call("PATCH", "/api/entries/1", { project_id: 1 });

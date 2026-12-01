@@ -2,6 +2,7 @@
  *  revenue) plus the unauthenticated Stripe webhook. Returns null when the
  *  path is not an API path so the caller falls through to web routes. */
 
+import { OVERLAP_MESSAGE, overlappingEntry, timesChanged } from "../lib/overlap.ts"; /* #1581 */
 import { bareWallToIso, validTz } from "../lib/wall.ts";
 import type { Database, Statement } from "bun:sqlite";
 import { clientColor, clientDay, dayBounds, durationSeconds, entryIsLocked, round2, todayStr, validYmd } from "../lib/format.ts";
@@ -439,6 +440,10 @@ export function createApiRouter(deps: ApiDeps) {
                 }
                 if (!endAfterStart(startTime, endTime))
                   return json({ error: "end_time must be after start_time" }, 400);
+                /* #1581: entries never overlap; an edit that keeps the times
+                   is never refused, so old overlaps stay editable. */
+                if (timesChanged(cur, startTime, endTime) && overlappingEntry(db, startTime, endTime, id))
+                  return json({ error: OVERLAP_MESSAGE }, 409);
                 let projectId = cur.project_id;
                 if (body.project_id !== undefined) {
                   if (!body.project_id) projectId = null;

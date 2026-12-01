@@ -243,3 +243,56 @@ describe("edit dialog keeps the entry's wall clock (#1081)", () => {
     expect(params.start_time).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/); /* bare wall time, no stale offset */
   });
 });
+
+/** #1581: the server refuses a time that lands on another entry. */
+describe("overlapping entry times are refused (#1581)", () => {
+  function postNew(handleWeb: any, fields: Record<string, string>) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) form.append(k, v);
+    const req = new Request("http://x/entries", { method: "POST", body: form });
+    return handleWeb(req, new URL(req.url), "/entries", "POST");
+  }
+  /* the seeded entry is 14:00–15:00 UTC */
+  const at = (s: string, e: string) => ({ description: "New", project_id: "", start_time: `2026-10-07T${s}:00+00:00`, end_time: `2026-10-07T${e}:00+00:00` });
+  const count = (db: any) => (db.query("SELECT COUNT(*) AS n FROM time_entries").get() as any).n;
+
+  test("creating over another entry is a 409 and saves nothing", async () => {
+    const { db, handleWeb } = setup();
+    const res = await postNew(handleWeb, at("14:30", "15:30"));
+    expect(res.status).toBe(409);
+    expect(await res.text()).toContain("overlaps another entry");
+    expect(count(db)).toBe(1);
+  });
+
+  test("creating right after another entry (touching) is fine", async () => {
+    const { db, handleWeb } = setup();
+    expect((await postNew(handleWeb, at("15:00", "16:00"))).status).toBe(201);
+    expect(count(db)).toBe(2);
+  });
+
+  test("a double-tapped save still returns the first entry, not a 409 (#930)", async () => {
+    const { handleWeb } = setup();
+    const first = await postNew(handleWeb, at("16:00", "17:00"));
+    const again = await postNew(handleWeb, at("16:00", "17:00"));
+    expect(first.status).toBe(201);
+    expect(again.status).toBe(200);
+    expect((await again.json()).id).toBe((await first.json()).id);
+  });
+
+  test("moving an entry onto another is a 409 with a toast for htmx, and nothing changes", async () => {
+    const { db, entry, handleWeb } = setup();
+    await postNew(handleWeb, at("16:00", "17:00"));
+    const res = await postEdit(handleWeb, entry.id, { ...at("16:30", "17:30"), description: "Deep work" }, true);
+    expect(res.status).toBe(409);
+    expect(res.headers.get("HX-Trigger")).toContain("tk-toast");
+    expect((db.query("SELECT start_time FROM time_entries WHERE id = ?").get(entry.id) as any).start_time).toBe("2026-10-07T14:00:00.000Z");
+  });
+
+  test("an edit that keeps the times is never refused, even where entries already overlap", async () => {
+    const { db, entry, handleWeb } = setup();
+    db.query("INSERT INTO time_entries (description, start_time, end_time) VALUES ('Old overlap', '2026-10-07T14:30:00.000Z', '2026-10-07T15:30:00.000Z')").run();
+    const res = await postEdit(handleWeb, entry.id, { ...at("14:00", "15:00"), description: "Renamed" }, true);
+    expect(res.status).toBe(200);
+    expect((db.query("SELECT description FROM time_entries WHERE id = ?").get(entry.id) as any).description).toBe("Renamed");
+  });
+});

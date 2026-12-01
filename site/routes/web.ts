@@ -23,6 +23,7 @@ import { findTenantByPublicToken } from "../lib/tenants.ts"; /* #741 */
 import { countProofs, deleteProof, getProof, insertProof, listProofs, sanitizeFilename, validateProofFile, PROOF_MAX_BYTES, PROOF_MAX_PER_INVOICE } from "../lib/payment_proofs.ts"; /* #956 */
 import { servedVersion, staticUrl } from "../lib/static-assets.ts"; /* #993 */
 import { billableFromForm, endAfterStart, entryFormTimes, entryLinkable, existingClientId, existingProjectId, normalizeEntryTimestamp, nonNegativeRate, stopEndTime, validDayBounds } from "./api.ts"; /* #1434, #1442, #1450, #1452, #1462, #1464, #1516 */
+import { OVERLAP_MESSAGE, overlappingEntry, timesChanged } from "../lib/overlap.ts"; /* #1581 */
 import { textField } from "../ui/field.ts";
 import { card } from "../ui/card.ts";
 import { settingsDataList, settingsDataRow, settingsSection } from "../ui/settings-section.ts";
@@ -163,6 +164,13 @@ export function createWebRouter(deps: WebDeps) {
     inactiveAuthedUser, /* #736 */
     dataDir, tenantById, /* #741 */
   } = deps;
+  /** #1581: 409 for a time that lands on another entry — a toast for htmx
+      callers (the timer's edit dialog), the plain message otherwise (the
+      calendar reads it into its dialog). */
+  const overlapResponse = (req: Request) => new Response(OVERLAP_MESSAGE, {
+    status: 409,
+    headers: isHtmx(req) ? { "HX-Trigger": hxTrigger({ "tk-toast": OVERLAP_MESSAGE }) } : {},
+  });
 
   /* #308: rate limits for the public surface — in-memory, per client IP.
      A page view pulls ~4 subrequests (html, css, logo). */
@@ -617,6 +625,10 @@ export function createWebRouter(deps: WebDeps) {
                  AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-10 seconds')`
             ).get(pid, desc, startIso, endIso) as { id: number } | null;
             if (dupe) return json({ ok: true, id: dupe.id }, 200);
+            /* #1581: entries never overlap — after the duplicate guard, so a
+               double-tapped save still returns the first entry. */
+            if (overlappingEntry(db, startIso, endIso))
+              return overlapResponse(req);
             const ins = db.query("INSERT INTO time_entries (project_id, description, start_time, end_time, billable, tz) VALUES (?, ?, ?, ?, ?, ?)")
               .run(pid, desc, startIso, endIso, billableFromForm(form, 1), times.zone);
             return json({ ok: true, id: Number(ins.lastInsertRowid) }, 201);
@@ -662,6 +674,10 @@ export function createWebRouter(deps: WebDeps) {
             return new Response("start_time/end_time must be a valid timestamp with a timezone offset", { status: 400 });
           if (!endAfterStart(startIso, endIso))
             return new Response("end_time must be after start_time", { status: 400 });
+          /* #1581: a move that lands on another entry is refused; an edit
+             that keeps the times never is (old overlaps stay editable). */
+          if (timesChanged(cur, startIso, endIso) && overlappingEntry(db, startIso, endIso, id))
+            return overlapResponse(req);
           db.query("UPDATE time_entries SET description = ?, project_id = ?, start_time = ?, end_time = ?, billable = ?, tz = COALESCE(?, tz) WHERE id = ?")
             .run(
               String(form.get("description") || ""),

@@ -352,8 +352,10 @@
     fd.set("project_id", card.dataset.projectId || "");
     timesOf(a, b, card.dataset.tz, fd);
     return fetch("/entries/" + card.dataset.eid, { method: "POST", body: fd }).then(function (r) {
-      if (!r.ok) throw new Error("save failed");
-    }).catch(function () {}).then(function () { return refresh(Math.min(a, oa), Math.max(b, ob)); }).then(function () {
+      /* #1581: the server refuses a time that lands on another entry; the
+         re-render below puts the card back */
+      if (!r.ok) return r.text().then(function (t) { throw new Error(r.status === 409 ? t : "Couldn’t save — try again."); });
+    }).catch(function (ex) { if (window.tkSnackbar) window.tkSnackbar(ex.message); }).then(function () { return refresh(Math.min(a, oa), Math.max(b, ob)); }).then(function () {
       /* keyboard edits keep focus on the card through the re-render */
       if (!refocus) return;
       var c = root.querySelector('.ui-entry-card[data-eid="' + card.dataset.eid + '"]');
@@ -571,6 +573,7 @@
     if (dMode === "edit") { timesOf(a, b, editCard.dataset.tz, fd); oa = +editCard.dataset.a; ob = +editCard.dataset.b; }
     else timesOf(a, b, TZ, fd);
     fetch(dMode === "create" ? "/entries" : "/entries/" + editCard.dataset.eid, { method: "POST", body: fd }).then(function (r) {
+      if (r.status === 409) return r.text().then(function (t) { throw new Error(t); }); /* #1581 */
       if (!r.ok) throw new Error(r.status === 403 ? "This time is Zinvoiced and can’t be edited." : "Couldn’t save — try again.");
       close(); return refresh(Math.min(a, oa), Math.max(b, ob));
     }).catch(function (ex) { saving = false; saveBtn.disabled = false; fail(ex.message); });
