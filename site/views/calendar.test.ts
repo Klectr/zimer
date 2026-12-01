@@ -257,6 +257,9 @@ describe("week fit ordering (calendar.js, #1607)", async () => {
     expect(body.indexOf("syncWeek();")).toBeGreaterThan(-1);
     expect(body.indexOf("syncWeek();")).toBeLessThan(body.indexOf("fitWeek();"));
   });
+  test("setMode's week branch also syncs before fitting", () => {
+    expect(src).toContain("if (w && w.dataset.week === sun) { syncWeek(); fitWeek(); }");
+  });
   test("a ResizeObserver on the Week box re-fits it", () => {
     expect(src).toContain("}).observe(wkHost);");
   });
