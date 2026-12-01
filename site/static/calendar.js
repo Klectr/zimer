@@ -166,7 +166,7 @@
       wkHost.innerHTML = h;
       var w = curWeek();
       if (w) { w.classList.toggle("open-early", !!early); w.classList.toggle("open-late", !!late); }
-      fitWeek(); markShort(wkHost); placeNow(); syncWeek();
+      syncWeek(); fitWeek(); markShort(wkHost); placeNow();
     });
   }
   function syncWeek() {
@@ -217,7 +217,7 @@
     } else {
       var sun = sundayOf(date || seen || todayYmd());
       var w = curWeek();
-      if (w && w.dataset.week === sun) { fitWeek(); syncWeek(); } else loadWeek(sun);
+      if (w && w.dataset.week === sun) { syncWeek(); fitWeek(); } else loadWeek(sun);
     }
   }
 
@@ -272,6 +272,9 @@
     if (mode === "day" && !moved && first) goDay(root.dataset.day || todayYmd(), false);
     fitWeek();
   }).observe(root);
+  if (window.ResizeObserver) new ResizeObserver(function () {
+    if (mode === "week") fitWeek();
+  }).observe(wkHost);
 
   /* ---------- card helpers ---------- */
   function contOf(el) { return el.closest(".wk, .tl-track"); }
