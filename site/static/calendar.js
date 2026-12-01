@@ -313,18 +313,44 @@
   function setDragging(cont, eid, on) { piecesOf(cont, eid).forEach(function (p) { p.classList.toggle("is-dragging", on); p.style.pointerEvents = on ? "none" : ""; }); }
 
   /* the now line, in every lane that holds now */
+  /* now, made easy to find: the line with a head dot, a time tag on the
+     ruler, today's elapsed time shaded, and (Week) a faint row across the
+     other days at the same time. Moves once a minute; never loops. */
+  function nowLabel(abs) { var m = ((abs % 1440) + 1440) % 1440, h = Math.floor(m / 60); return (h % 12 || 12) + ":" + pad(m % 60); }
+  function mark(cls) { var e = document.createElement("div"); e.className = cls; e.setAttribute("aria-hidden", "true"); return e; }
+  /* the ruler that labels a lane: the day's or night's hour strip, or the Week's axis */
+  function rulerFor(L) {
+    if (!L.classList.contains("is-down")) return L.parentNode.querySelector(".tl-hours");
+    var w = L.closest(".wk"); if (!w) return null;
+    var band = L.closest(".wk-band");
+    return band ? w.querySelector('.wkv-axis .wk-band[data-half="' + band.dataset.half + '"] .wk-axis-fold') : w.querySelector(".wkv-axis-day");
+  }
   function placeNow() {
-    var now = nowAbs();
-    root.querySelectorAll(".tl-now").forEach(function (n) { n.remove(); });
+    var now = nowAbs(), midnight = Math.floor(now / 1440) * 1440, tod = now - midnight;
+    root.querySelectorAll(".tl-now, .tl-now-tag, .tl-past, .tl-now-row").forEach(function (n) { n.remove(); });
     root.querySelectorAll(".has-now").forEach(function (n) { n.classList.remove("has-now"); });
     root.querySelectorAll(".tl-lane").forEach(function (L) {
-      var t0 = +L.dataset.t0, span = +L.dataset.span;
-      if (now < t0 || now >= t0 + span) return;
-      var n = document.createElement("div"); n.className = "tl-now"; n.setAttribute("aria-hidden", "true");
-      n.style[L.classList.contains("is-down") ? "top" : "left"] = (now - t0) / span * 100 + "%";
-      L.appendChild(n);
+      var t0 = +L.dataset.t0, span = +L.dataset.span, down = L.classList.contains("is-down");
+      var side = down ? "top" : "left", size = down ? "height" : "width";
+      /* today's elapsed time, shaded under the cards */
+      var from = Math.max(t0, midnight), to = Math.min(now, t0 + span);
+      if (to > from) {
+        var past = mark("tl-past");
+        past.style[side] = (from - t0) / span * 100 + "%"; past.style[size] = (to - from) / span * 100 + "%";
+        L.insertBefore(past, L.firstChild);
+      }
+      if (now < t0 || now >= t0 + span) {
+        /* Week: the same time of day, faintly, across the other days */
+        var lod = ((t0 % 1440) + 1440) % 1440;
+        if (down && tod >= lod && tod < lod + span) { var row = mark("tl-now-row"); row.style.top = (tod - lod) / span * 100 + "%"; L.appendChild(row); }
+        return;
+      }
+      var at = (now - t0) / span * 100 + "%";
+      var line = mark("tl-now"); line.style[side] = at; L.appendChild(line);
       /* a folded night that holds now shows it on its band */
       var fold = L.closest(".tl-night, .wk-band"); if (fold) fold.classList.add("has-now");
+      var ruler = rulerFor(L);
+      if (ruler) { var tag = mark("tl-now-tag"); tag.textContent = nowLabel(now); tag.style[side] = at; ruler.appendChild(tag); }
     });
   }
   setInterval(placeNow, 60000);
