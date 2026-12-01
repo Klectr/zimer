@@ -428,9 +428,8 @@
     hideSlot();
     if (card) {
       var a = +card.dataset.a, b = +card.dataset.b, p = minAt(lane, e), r = card.getBoundingClientRect();
-      /* an uncut edge within 8px is a resize handle */
-      var near = g.down ? [e.clientY - r.top, r.bottom - e.clientY] : [e.clientX - r.left, r.right - e.clientX];
-      var edge = near[0] < 8 && !card.classList.contains("is-cut-start") ? "start" : near[1] < 8 && !card.classList.contains("is-cut-end") ? "end" : null;
+      /* the card's edge grips resize it (entry-card.ts draws them on uncut edges) */
+      var h = e.target.closest(".ui-entry-card-handle"), edge = h ? h.dataset.edge : null;
       drag = { kind: "card", card: card, cont: cont, lane: lane, x0: e.clientX, y0: e.clientY, a: a, b: b, na: a, nb: b, grab: p - a,
         edge: edge, live: false, iv: busy(cont, card.dataset.eid), proto: card.cloneNode(true) };
     } else {
