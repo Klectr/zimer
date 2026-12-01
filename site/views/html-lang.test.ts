@@ -23,7 +23,8 @@ describe("html lang (#1317)", () => {
     for (const path of sources(siteDir)) {
       const text = readFileSync(path, "utf8");
       for (const m of text.matchAll(/<html[^>]*>/g)) {
-        if (m[0] !== '<html lang="en">') offenders.push(`${path}: ${m[0]}`);
+        /* other attributes may ride along (the app's data-scheme, light mode) */
+        if (!/\slang="en"[\s>]/.test(m[0])) offenders.push(`${path}: ${m[0]}`);
       }
     }
     expect(offenders).toEqual([]);

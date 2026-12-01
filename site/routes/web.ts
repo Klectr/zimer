@@ -17,7 +17,7 @@ import { createRateLimiter } from "../lib/ratelimit.ts";
 import { loadChangelog } from "../lib/changelog.ts"; /* #303 */
 import { licenseTerms } from "../lib/license-terms.ts"; /* #341 */
 import { updateSectionHtml, checkForUpdates, updateStatusHtml } from "../lib/updates.ts"; /* #340 */
-import { THEMES, themeCss, themeKey } from "../lib/theme.ts"; /* #884 */
+import { APPEARANCES, THEMES, themeCss, themeKey } from "../lib/theme.ts"; /* #884, light mode */
 import type { AccountsDb } from "../lib/accounts.ts"; /* #732 */
 import { findTenantByPublicToken } from "../lib/tenants.ts"; /* #741 */
 import { countProofs, deleteProof, getProof, insertProof, listProofs, sanitizeFilename, validateProofFile, PROOF_MAX_BYTES, PROOF_MAX_PER_INVOICE } from "../lib/payment_proofs.ts"; /* #956 */
@@ -66,6 +66,7 @@ export interface WebTenant {
   settingsPage: (body: string) => string; /* #693 */
   themeSectionHtml: () => string; /* #884 */
   themeDotsHtml: () => string;
+  appearanceControlHtml: () => string; /* light mode */
   invoicesPage: (selected: (Invoice & { items: InvoiceItem[] }) | null, origin: string) => string;
   invoiceNewPage: (p: any, preview?: any) => string;
   defaultNewInvParams: () => any;
@@ -505,7 +506,7 @@ export function createWebRouter(deps: WebDeps) {
             db, dbPath, qRunning, qOne, qRange, qInvoice, qInvoices,
             notFoundPage, errorPage,
             dashboardPage, timerPartial, todayPartial, todayStatsPartial, calDays, calWeek,
-            calendarPage, editPage, editEntryDialog, managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, invoicesPage, invoiceNewPage, invoiceListRegion,
+            calendarPage, editPage, editEntryDialog, managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml, invoicesPage, invoiceNewPage, invoiceListRegion,
             defaultNewInvParams, invoiceStep2, invoiceDetailBody, invoiceListOob, invoiceDoc, publicInvoicePage,
             getInvoice, invoiceTotals,
             nextInvoiceNumber, stripeLinkFor, unbilledEntries,
@@ -942,6 +943,17 @@ export function createWebRouter(deps: WebDeps) {
         /* #884: accent theme. Unknown keys are rejected — the dots only ever
            post known keys, so this guards hand-built requests. The OOB
            <style> swaps the layout's theme override live behind the modal. */
+        /* light mode: System / Light / Dark. Unknown keys are rejected; the
+           response re-renders the control and fires tk-scheme so the page
+           (and the one behind the settings modal) switches on the spot. */
+        if (path === "/settings/appearance" && method === "POST") {
+          const form = await req.formData();
+          const key = String(form.get("appearance") || "").trim().toLowerCase();
+          if (!APPEARANCES.some((a) => a.key === key)) return new Response("Unknown appearance.", { status: 400 });
+          setMeta(db, "appearance", key);
+          if (isHtmx(req)) return html(appearanceControlHtml(), 200, { "HX-Trigger": hxTrigger({ "tk-scheme": key }) });
+          return new Response(null, { status: 303, headers: { Location: "/settings" } });
+        }
         if (path === "/settings/theme" && method === "POST") {
           const form = await req.formData();
           const key = String(form.get("theme") || "").trim().toLowerCase();

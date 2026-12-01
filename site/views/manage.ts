@@ -7,7 +7,8 @@ import type { Database } from "bun:sqlite";
 import { CLIENT_SWATCHES, clientColor, durationSeconds, esc, fmtDur, PAYMENT_TERMS, round2, schemeColor, termsDescription, termsKey, todayStr } from "../lib/format.ts";
 import type { PaymentTermsKey } from "../lib/format.ts";
 import { icon } from "../lib/icons.ts";
-import { THEMES, themeKey } from "../lib/theme.ts"; /* #884 */
+import { APPEARANCES, THEMES, appearanceKey, themeKey } from "../lib/theme.ts"; /* #884, light mode */
+import { segmented } from "../ui/segmented.ts";
 import { getMeta } from "../db.ts";
 import { settingsSection } from "../ui/settings-section.ts";
 import { settingControl, settingList, settingRow } from "../ui/choice.ts";
@@ -551,6 +552,20 @@ export function createManageViews(deps: ManageViewDeps) {
     return `<div class="ui-theme-dots" id="theme-section" role="group" aria-label="Accent theme">${dots}</div>`;
   }
 
+  /* light mode: System / Light / Dark. Each option posts its key; the
+     response re-renders the control and fires tk-scheme, which the layout
+     applies to the page's data-scheme on the spot. */
+  function appearanceControlHtml(): string {
+    const current = appearanceKey(getMeta(db, "appearance"));
+    return segmented({
+      label: "Appearance", selected: current, attrs: `id="appearance-control"`,
+      items: APPEARANCES.map((a) => ({
+        id: a.key, label: a.name, href: "/settings",
+        attrs: `hx-post="/settings/appearance" hx-vals='{"appearance":"${a.key}"}' hx-target="#appearance-control" hx-swap="outerHTML"`,
+      })),
+    });
+  }
+
   function themeSectionHtml(): string {
     return settingsSection({ level: 2, id: "theme-section", title: "Theme", hint: "Pumpkin is the default. Pick any accent.", bodyHtml: themeDotsHtml() });
   }
@@ -564,6 +579,7 @@ export function createManageViews(deps: ManageViewDeps) {
       hint: "Defaults for the timer and calendar.",
       bodyHtml: settingList([
         settingRow({ title: "Daily hours target", hint: "Drives the pacing bars on the timer and calendar; the week target is five days at this rate.", controlHtml: dailyTargetForm(), controlId: "daily-target" }),
+        settingRow({ title: "Appearance", hint: "Light, dark, or follow your device. Changes your app only; Zinvoices keep their own look.", controlHtml: appearanceControlHtml() }),
         settingRow({ title: "Accent color", hint: "Pumpkin is the default. Changes your app only; Zinvoices keep your brand.", controlHtml: themeDotsHtml() }),
       ]),
     });
@@ -579,5 +595,5 @@ export function createManageViews(deps: ManageViewDeps) {
       </div>`, "settings");
   }
 
-  return { managePage, clientTableCard, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml };
+  return { managePage, clientTableCard, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml };
 }

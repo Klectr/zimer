@@ -112,6 +112,67 @@
   --box-shadow: 0 20px 20px -8px rgba(0, 0, 0, 0.24);
 }
 
+/* ---------------- light scheme (light mode) ----------------
+ * The app's <html data-scheme> carries the Appearance setting: "light", or
+ * "system" to follow the OS. The same values apply in both places; a test
+ * keeps the two copies identical. Every component reads these tokens, so
+ * nothing below needs a light variant of its own. Accent tones for light
+ * come from themeCss (site/lib/theme.ts). */
+:root[data-scheme="light"] {
+  color-scheme: light;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-error: #dc2626;
+  --color-info: #2563eb;
+  --color-text: #18181b;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #71717a;
+  --color-text-quaternary: #a1a1aa;
+  --color-text-on-filled: #ffffff;
+  --color-bg-layout: #ffffff;
+  --color-bg-container: #ffffff;
+  --color-bg-container-secondary: #fafafa;
+  --color-bg-elevated: #ffffff;
+  --color-bg-spotlight: #ffffff;
+  --color-border: rgba(0, 0, 0, 0.12);
+  --color-border-secondary: rgba(0, 0, 0, 0.07);
+  --color-fill: rgba(0, 0, 0, 0.08);
+  --color-fill-secondary: rgba(0, 0, 0, 0.05);
+  --color-fill-tertiary: rgba(0, 0, 0, 0.035);
+  --color-fill-quaternary: rgba(0, 0, 0, 0.02);
+  --box-shadow-tertiary: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --box-shadow-secondary: 0 8px 16px -4px rgba(0, 0, 0, 0.12);
+  --box-shadow: 0 20px 24px -8px rgba(0, 0, 0, 0.16);
+}
+@media (prefers-color-scheme: light) {
+  :root[data-scheme="system"] {
+    color-scheme: light;
+    --color-success: #16a34a;
+    --color-warning: #d97706;
+    --color-error: #dc2626;
+    --color-info: #2563eb;
+    --color-text: #18181b;
+    --color-text-secondary: #52525b;
+    --color-text-tertiary: #71717a;
+    --color-text-quaternary: #a1a1aa;
+    --color-text-on-filled: #ffffff;
+    --color-bg-layout: #ffffff;
+    --color-bg-container: #ffffff;
+    --color-bg-container-secondary: #fafafa;
+    --color-bg-elevated: #ffffff;
+    --color-bg-spotlight: #ffffff;
+    --color-border: rgba(0, 0, 0, 0.12);
+    --color-border-secondary: rgba(0, 0, 0, 0.07);
+    --color-fill: rgba(0, 0, 0, 0.08);
+    --color-fill-secondary: rgba(0, 0, 0, 0.05);
+    --color-fill-tertiary: rgba(0, 0, 0, 0.035);
+    --color-fill-quaternary: rgba(0, 0, 0, 0.02);
+    --box-shadow-tertiary: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --box-shadow-secondary: 0 8px 16px -4px rgba(0, 0, 0, 0.12);
+    --box-shadow: 0 20px 24px -8px rgba(0, 0, 0, 0.16);
+  }
+}
+
 .ui-btn {
   display: inline-flex; align-items: center; justify-content: center;
   gap: var(--spacing-xs); height: var(--control-height); line-height: var(--line-height);
