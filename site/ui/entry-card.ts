@@ -38,6 +38,9 @@ export interface EntryCardOptions {
   attrs?: string;
 }
 
+const handle = (edge: "start" | "end") =>
+  `<span class="ui-entry-card-handle" data-edge="${edge}" aria-hidden="true"><span class="ui-entry-card-grip"></span></span>`;
+
 const pct = (v: number) => `${+(Math.max(0, v) * 100).toFixed(4)}%`;
 
 /** One calendar entry, drawn per DESIGN.md › Entry cards: hue is the
@@ -55,6 +58,10 @@ export function entryCard(o: EntryCardOptions): string {
   const words = [s.running && "Running", s.invoiced && "Zinvoiced", s.nonBillable && "Non-billable", s.draft && "Draft"].filter(Boolean);
   const name = words.length ? `${o.label}, ${words.join(", ")}` : o.label;
   const pos = o.flow === "across" ? `left:${pct(o.start)};width:${pct(o.size)}` : `top:${pct(o.start)};height:${pct(o.size)}`;
+  /* resize handles: a grip on each edge of a card that can be resized
+     (not sent/paid, not running). Both are always drawn; CSS hides the
+     one on a cut edge, so a script repaint that moves the cut keeps them right. */
+  const handles = s.locked || s.running || s.draft ? "" : handle("start") + handle("end");
   return `<div class="${cls}" style="${color ? `--entry:${esc(color)};` : ""}${pos}" tabindex="0" role="button" aria-label="${esc(name)}"${o.attrs ? ` ${o.attrs}` : ""}>` +
-    `<div class="ui-entry-card-body"><div class="ui-entry-card-title">${esc(o.title)}</div><div class="ui-entry-card-meta">${esc(o.meta)}</div></div></div>`;
+    `<div class="ui-entry-card-body"><div class="ui-entry-card-title">${esc(o.title)}</div><div class="ui-entry-card-meta">${esc(o.meta)}</div></div>${handles}</div>`;
 }

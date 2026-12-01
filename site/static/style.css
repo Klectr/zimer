@@ -2155,4 +2155,20 @@ body.app-fixed .ui-shell-main { min-height: 0; }
 .ui-entry-card-down.is-cut-start { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 1px dashed var(--entry); min-height: 0; }
 .ui-entry-card-down.is-cut-end { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 2px dashed var(--entry); }
 /* a draft being drawn: the accent, dashed */
+/* resize handles: an 8px grab zone on each uncut edge with a pill grip,
+   shown on hover, focus, or while dragging (always on touch screens). */
+.ui-entry-card-handle { position: absolute; z-index: 1; display: grid; place-items: center; touch-action: none; }
+.ui-entry-card-across .ui-entry-card-handle { top: 0; bottom: 0; width: var(--spacing-xs); cursor: ew-resize; }
+.ui-entry-card-across .ui-entry-card-handle[data-edge="start"] { left: 0; }
+.ui-entry-card-across .ui-entry-card-handle[data-edge="end"] { right: 0; }
+.ui-entry-card-down .ui-entry-card-handle { left: 0; right: 0; height: var(--spacing-xs); cursor: ns-resize; }
+.ui-entry-card-down .ui-entry-card-handle[data-edge="start"] { top: 0; }
+.ui-entry-card-down .ui-entry-card-handle[data-edge="end"] { bottom: 0; }
+.ui-entry-card-down.is-short .ui-entry-card-handle { height: 6px; }
+.ui-entry-card.is-cut-start .ui-entry-card-handle[data-edge="start"], .ui-entry-card.is-cut-end .ui-entry-card-handle[data-edge="end"] { display: none; }
+.ui-entry-card-grip { border-radius: 999px; background: color-mix(in srgb, var(--entry) 70%, var(--color-text)); box-shadow: 0 0 0 2px var(--card-bg); opacity: 0; transition: opacity 0.15s ease; }
+.ui-entry-card-across .ui-entry-card-grip { width: 3px; height: 24px; max-height: 60%; }
+.ui-entry-card-down .ui-entry-card-grip { width: 24px; max-width: 60%; height: 3px; }
+.ui-entry-card:is(:hover, :focus-visible, .is-dragging) .ui-entry-card-grip { opacity: 1; }
+@media (hover: none) { .ui-entry-card-grip { opacity: 0.6; } }
 .ui-entry-card.is-draft { --entry: var(--color-primary); --card-bg: var(--color-primary-bg); border: 1px dashed var(--color-primary); }

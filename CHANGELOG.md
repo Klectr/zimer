@@ -4,6 +4,7 @@ What's new in Zimer, newest first.
 
 ## 2026-12-01
 
+- **Resize handles are back on calendar entries.** Hover an entry to see a grip on each end; drag one to change when it starts or ends.
 - **Collapse the sidebar for more room.** The button beside the Zimer logo slides the sidebar down to a slim strip of icons; hover one for its name. Zimer remembers your choice on every page. To expand it again, hover the logo and click.
 - **Light mode.** Settings › Preferences has a new Appearance option: System (follows your device), Light, or Dark. Every page of the app switches, and your accent color gets a deeper shade that reads well on white.
 - **A new calendar: your day as a timeline.** The calendar opens on today as one long strip you scroll sideways, from morning to evening, day after day, as far back or ahead as you like. Nights fold into a thin band between days; click one to open it when you worked late. Switch to Week for the whole week in columns, with the small hours and late evenings tucked into bands at the top and bottom.
