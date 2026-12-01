@@ -23,9 +23,6 @@ export interface DomainDeps {
   TOKEN: string;
 }
 
-/** Pixels per hour in the calendar time grid. */
-export const CAL_HOUR_PX = 80;
-
 /** Daily hours target: 8h, matching the calendar's under-8h-day pacing (#22).
     The default only — #908 reads the user's setting from the meta table. */
 export const DAY_TARGET_SECS = 8 * 3600;

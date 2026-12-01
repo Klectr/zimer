@@ -31,7 +31,7 @@ function setup(authed = true) {
     qInvoices: { all: () => [] } as any,
     notFoundPage: noop, errorPage: noop,
     dashboardPage: noop,
-    timerPartial: noop, todayPartial: noop, weekInner: noop, weekStrip: noop,
+    timerPartial: noop, todayPartial: noop, calDays: noop, calWeek: noop,
     calendarPage: noop, editPage: () => null,
     managePage: noop, clientSelection: () => null,
     clientDialogBody: noop, clientDialogProjects: noop, manageListsOob: noop,

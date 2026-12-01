@@ -26,7 +26,7 @@ function setup(billingSectionHtml?: (req: Request) => string, opts?: { hosted?: 
     qInvoices: { all: () => [] } as any,
     notFoundPage: noop, errorPage: noop,
     dashboardPage: noop,
-    timerPartial: noop, todayPartial: noop, weekInner: noop, weekStrip: noop,
+    timerPartial: noop, todayPartial: noop, calDays: noop, calWeek: noop,
     calendarPage: noop, editPage: () => null,
     managePage: views.managePage, clientSelection: views.clientSelection,
     clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, manageListsOob: views.manageListsOob,

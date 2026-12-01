@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { createDb, createDbAt } from "../db.ts";
 import { createDomain } from "./domain.ts";
 import { billableFromForm, billableFromJson, entryLinkable } from "../routes/api.ts";
-import { visualizer } from "../ui/visualizer.ts";
+import { entryCard } from "../ui/entry-card.ts";
 
 function setup() {
   const bundle = createDb(mkdtempSync(join(tmpdir(), "tk-billable-")));
@@ -85,19 +85,18 @@ describe("billable form and JSON parsing (#1082)", () => {
   });
 });
 
-describe("visualizer non-billable block (#1082)", () => {
-  const html = (nonBillable: boolean) => visualizer({ days: [{ date: "2026-10-05", label: "Mon", total: "1h", entries: [
-    { id: "1", title: "Courtesy fix", startMin: 540, endMin: 600, nonBillable },
-  ] }] });
-  test("a non-billable block is marked for style, for the dialog, and for screen readers", () => {
+describe("non-billable entry card (#1082, #1579)", () => {
+  const html = (nonBillable: boolean) => entryCard({ flow: "down", start: 0, size: 1, title: "Courtesy fix", meta: "9 – 10 AM · 1h",
+    label: "Courtesy fix, 9 – 10 AM", state: { nonBillable }, attrs: `data-billable="${nonBillable ? "0" : "1"}"` });
+  test("a non-billable card is hollow, marked for the dialog, and named for screen readers", () => {
     const h = html(true);
     expect(h).toContain("is-nonbillable");
     expect(h).toContain('data-billable="0"');
-    expect(h).toContain(", non-billable");
+    expect(h).toContain(", Non-billable");
   });
-  test("a billable block carries none of it", () => {
+  test("a billable card carries none of it", () => {
     const h = html(false);
     expect(h).not.toContain("is-nonbillable");
-    expect(h).not.toContain("data-billable");
+    expect(h).not.toContain("Non-billable");
   });
 });

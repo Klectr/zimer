@@ -39,8 +39,7 @@ function timerPage(): string {
   return createTimerViews(deps as any).dashboardPage();
 }
 
-/* The calendar's week grid (incl. the week-nav h1) loads via htmx on page
-   load — the initial server render is an aria-hidden skeleton. */
+/* #1579: the calendar page shell carries the one h1; the views load into it. */
 function calendarWeekHtml(): string {
   const deps = {
     db: stubDb,
@@ -50,9 +49,9 @@ function calendarWeekHtml(): string {
     layout,
     projectOptionRows: () => [],
     weekTargetBar: () => "",
-    calHourPx: 56,
+    dayTargetSecs: () => 8 * 3600,
   };
-  return createCalendarViews(deps as any).weekStrip();
+  return createCalendarViews(deps as any).calendarPage();
 }
 
 function invoicePages() {
@@ -87,7 +86,7 @@ describe("page-level h1 (#701)", () => {
     expect(h1).toHaveLength(1);
     expect(h1[0]).toMatch(/^Good (morning|afternoon|evening)$/);
   });
-  test("calendar page has exactly one h1: the week nav title", () => {
+  test("calendar page has exactly one h1: the view title", () => {
     const h1 = h1Texts(calendarWeekHtml());
     expect(h1).toHaveLength(1);
     expect(h1[0].length).toBeGreaterThan(0);
@@ -117,7 +116,7 @@ describe("page-level h1 (#701)", () => {
     expect(invoicePages().list).toContain('<h1 class="ui-app-title">Zinvoices</h1>');
     expect(invoicePages().form).toContain('<h1 class="ui-app-title">New Zinvoice</h1>');
   });
-  test("the calendar week heading carries the ui page title (migrated in #1111)", () => {
-    expect(calendarWeekHtml()).toContain('<h1 class="ui-page-title">');
+  test("the calendar heading carries the ui page title (migrated in #1111)", () => {
+    expect(calendarWeekHtml()).toContain('<h1 class="ui-page-title" id="cal-title">');
   });
 });

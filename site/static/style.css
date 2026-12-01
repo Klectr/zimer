@@ -264,8 +264,6 @@ textarea.ui-input { height: auto; padding: var(--spacing-xs) var(--spacing-sm); 
 .ui-app-sub { font-size: var(--font-size); color: var(--color-text-secondary); margin: var(--spacing-xxs) 0 0; }
 .ui-app-actions { margin-left: auto; display: flex; gap: var(--spacing-xs); align-items: center; }
 
-
-
 .ui-stat-label { font-size: var(--font-size-sm); color: var(--color-text-tertiary); }
 .ui-stat-value { font-family: var(--font-family-code); font-size: var(--font-size-heading-3); font-weight: var(--font-weight-strong); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; margin-top: var(--spacing-xxs); }
 .ui-stat-sub { font-size: var(--font-size-sm); color: var(--color-text-secondary); margin-top: var(--spacing-xxs); }
@@ -566,70 +564,6 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 .ui-tooltip.is-align-start .ui-tooltip-bubble { left: 0; transform: translateY(2px); }
 .ui-tooltip.is-align-end:hover .ui-tooltip-bubble, .ui-tooltip.is-align-end:has(:focus-visible) .ui-tooltip-bubble { transform: translateY(0); transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s, max-width 0s; }
 .ui-tooltip.is-align-start:hover .ui-tooltip-bubble, .ui-tooltip.is-align-start:has(:focus-visible) .ui-tooltip-bubble { transform: translateY(0); transition: opacity 0.15s ease, transform 0.15s ease, visibility 0.15s, max-width 0s; }
-.ui-week { container-type: inline-size; }
-.ui-week-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--spacing-xs); }
-.ui-week-agenda { display: none; }
-@container (width < 1024px) {
-  .ui-week-grid { display: none; }
-  .ui-week-agenda { display: block; }
-}
-.ui-day { background: var(--color-bg-container); border: 1px solid var(--color-border-secondary); border-radius: var(--radius); padding: var(--spacing-sm); min-width: 0; }
-.ui-day-head { display: flex; align-items: baseline; gap: var(--spacing-xs); margin-bottom: var(--spacing-xs); }
-.ui-day-name { font-size: var(--font-size-sm); color: var(--color-text-tertiary); white-space: nowrap; }
-.ui-day.is-today .ui-day-name { color: var(--color-text); font-weight: var(--font-weight-strong); }
-.ui-day-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--color-primary); flex: none; align-self: center; }
-.ui-day-total { margin-left: auto; font-family: var(--font-family-code); font-size: var(--font-size-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ui-day-entries { display: flex; flex-direction: column; gap: var(--spacing-xxs); }
-.ui-week-entry { background: var(--color-fill-secondary); border-radius: var(--radius-sm); padding: var(--spacing-xxs) var(--spacing-xs); font-size: var(--font-size-sm); min-width: 0; }
-.ui-week-entry-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ui-week-entry-meta { color: var(--color-text-tertiary); font-family: var(--font-family-code); font-size: var(--font-size-sm); }
-.ui-day-more { font-size: var(--font-size-sm); color: var(--color-text-tertiary); padding: var(--spacing-xxs) var(--spacing-xs); }
-.ui-agenda-day { margin-bottom: var(--spacing-md); }
-.ui-agenda-gap { margin-bottom: var(--spacing-md); }
-/* The hover wash bleeds past the text with a spread shadow, not negative
-   margins: margins made the row 16px wider than the week, so quiet weeks
-   scrolled sideways by 8px. A shadow is ink overflow, never scrollable. */
-.ui-agenda-gap-head { display: flex; align-items: center; gap: var(--spacing-xs); min-height: var(--control-height); padding: 0; border-radius: var(--radius); color: var(--color-text-tertiary); cursor: pointer; list-style: none; }
-.ui-agenda-gap-head::-webkit-details-marker { display: none; }
-.ui-agenda-gap-head:hover { background: var(--color-fill-tertiary); box-shadow: 0 0 0 var(--spacing-xs) var(--color-fill-tertiary); }
-.ui-agenda-gap-head:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.ui-agenda-gap-note { margin-left: auto; font-size: var(--font-size-sm); }
-.ui-agenda-gap-head svg { width: 16px; height: 16px; flex: none; transition: transform var(--motion-duration-short4) var(--motion-easing-standard); }
-.ui-agenda-gap[open] > .ui-agenda-gap-head { margin-bottom: var(--spacing-sm); }
-.ui-agenda-gap[open] > .ui-agenda-gap-head svg { transform: rotate(90deg); }
-@media (prefers-reduced-motion: reduce) { .ui-agenda-gap-head svg { transition: none; } }
-.ui-week.ui-week-agenda-only > .ui-week-agenda { display: block; }
-
-.ui-viz { display: grid; grid-template-columns: 52px repeat(7, 1fr); gap: 0 var(--spacing-xs); padding-block: calc(var(--font-size-sm) * var(--line-height-sm) / 2); }
-.ui-viz-heads { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; margin-bottom: var(--spacing-xs); }
-.ui-viz-day-head { display: flex; align-items: baseline; gap: var(--spacing-xs); min-width: 0; overflow: visible; }
-.ui-viz-day-head > .ui-tooltip { flex: 1; min-width: 0; width: 100%; }
-.ui-viz-day-inner { display: flex; align-items: baseline; gap: var(--spacing-xs); width: 100%; min-width: 0; box-sizing: border-box; padding-inline: var(--spacing-xxs); }
-.ui-viz-day-name { min-width: 0; font-size: var(--font-size-sm); color: var(--color-text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ui-viz-day-head.is-today .ui-viz-day-name { color: var(--color-text); font-weight: var(--font-weight-strong); }
-.ui-viz-day-total { flex: none; margin-left: auto; font-family: var(--font-family-code); font-size: var(--font-size-sm); color: var(--color-text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ui-viz-hours { position: relative; }
-.ui-viz-hour { position: absolute; right: var(--spacing-xs); transform: translateY(-50%); font-family: var(--font-family-code); font-size: var(--font-size-sm); line-height: var(--line-height-sm); color: var(--color-text-tertiary); white-space: nowrap; }
-.ui-viz-col { position: relative; overflow: hidden; touch-action: none; border: 1px solid var(--color-border-secondary); border-radius: var(--radius-lg); background-color: var(--color-fill-quaternary); background-image: linear-gradient(to bottom, var(--color-border-secondary) 1px, transparent 1px); background-size: 100% var(--viz-hour, 48px); }
-.ui-viz-block { position: absolute; left: var(--spacing-xxs); right: var(--spacing-xxs); background: color-mix(in srgb, var(--entry, var(--color-text-tertiary)) 16%, transparent); border: 1px solid color-mix(in srgb, var(--entry, var(--color-text-tertiary)) 45%, transparent); border-radius: var(--radius-sm); padding: var(--spacing-xxs) var(--spacing-xs); font-size: var(--font-size-sm); overflow: hidden; cursor: grab; box-sizing: border-box; touch-action: none; }
-.ui-viz-block:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.ui-viz-block.is-invoiced { background: var(--color-fill-secondary); border-color: var(--color-border); }
-.ui-viz-block.is-locked { cursor: default; }
-/* #1082: non-billable time reads as outline only — counted, never invoiced */
-.ui-viz-block.is-nonbillable { background: transparent; }
-.ui-viz-block.is-overlap { box-shadow: 0 -4px 8px -2px rgb(0 0 0 / 0.35); }
-.ui-viz-block.is-running { border-style: dashed; border-color: var(--color-success); background: var(--color-success-bg); cursor: default; }
-.ui-viz-block-title { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ui-viz-block.is-tall .ui-viz-block-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.ui-viz-block-meta { color: var(--color-text-secondary); font-family: var(--font-family-code); font-size: var(--font-size-sm); white-space: nowrap; }
-.ui-viz-handle { position: absolute; left: 0; right: 0; height: 9px; cursor: ns-resize; display: grid; place-items: center; touch-action: none; }
-.ui-viz-handle[data-resize="start"] { top: 0; }
-.ui-viz-handle[data-resize="end"] { bottom: 0; }
-.ui-viz-grip { width: 24px; height: 3px; border-radius: 999px; background: var(--color-text-tertiary); opacity: 0; transition: opacity 0.15s ease; }
-.ui-viz-block:hover .ui-viz-grip, .ui-viz-block.is-selected .ui-viz-grip { opacity: 1; }
-.ui-viz-now { position: absolute; left: 0; right: 0; height: 2px; background: var(--color-error); pointer-events: none; }
-.ui-viz-block.is-preview { opacity: .65; pointer-events: none; }
-.ui-viz-block.cal-flash { animation: cal-flash 1.2s var(--motion-easing-standard); }
 
 .ui-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: grid; place-items: center; padding: var(--spacing); z-index: 60; }
 .ui-scrim[hidden] { display: none; }
@@ -652,7 +586,6 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 @media (prefers-reduced-motion: reduce) {
   .ui-toast-live { transition: none; }
 }
-
 
 .ui-empty { text-align: center; padding: var(--spacing-xl) var(--spacing-lg); }
 .ui-empty-icon { width: 44px; height: 44px; border-radius: 999px; background: var(--color-fill-secondary); color: var(--color-text-tertiary); display: grid; place-items: center; margin: 0 auto var(--spacing-sm); }
@@ -938,16 +871,10 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 #timer-card.htmx-swapping { opacity: 0; transform: translateY(6px) scale(0.99); }
 #timer-card.htmx-settling { opacity: 0; transform: translateY(-8px); }
 
-/* ---------------- calendar (time grid) ---------------- */
-.week-nav { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 4px; }
-.week-nav h2 { margin: 0; }
-/* Date-picker header pattern: headline leading, nav icon buttons grouped trailing. */
-.week-nav-actions { display: flex; align-items: center; gap: 4px; }
-.cal-hint { margin: 0 0 12px; }
 /* ---------------- fixed viewport: regions own the scroll (Google app pattern) ----
  * Pages that opt in via layout(..., fixed=true) never scroll the page itself:
  * body is a 100dvh flex column and exactly one region owns the vertical scroll.
- * Only Calendar opts in (its week grid owns the scroll). Zimer and Zinvoices
+ * Only Calendar opts in (its timeline and week own the scroll). Zimer and Zinvoices
  * used to, but a pinned header left a short inner scroll area with a mid-page
  * scrollbar, so they scroll as one page like every other screen. */
 body.app-fixed { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
@@ -1018,14 +945,6 @@ body.app-fixed .ui-shell-main { min-height: 0; }
   body.app-fixed .ui-shell { min-height: 100dvh; }
   body.app-fixed .ui-shell-main { min-height: auto; }
   body.app-fixed main { flex: none; min-height: auto; padding-bottom: calc(96px + var(--nav-bar-height)); }
-  /* Calendar: strips size to their own week; at rest the off-screen
-     neighbours collapse so a longer week can't pad the page, and the pan
-     lifts that while the incoming week slides in. */
-  body.app-fixed #week { display: block; min-height: auto; }
-  body.app-fixed .cal-pane-layout { min-height: auto; }
-  body.app-fixed .cal-track { height: auto; align-items: flex-start; }
-  body.app-fixed .cal-track:not(.is-panning) > .cal-strip:not(:nth-child(2)) { height: 0; overflow: hidden; }
-  body.app-fixed .cal-strip > .ui-week { flex: none; overflow: visible; }
 }
 /* #1211: on phones the line-items table stacks each item (description +
    amount, then the date range, then hours × rate) instead of overflowing
@@ -1152,42 +1071,6 @@ body.app-fixed .ui-shell-main { min-height: 0; }
 /* #442: date phrases in list rows never split mid-date; the supporting line
    wraps at the middot separators instead. */
 .inv-date { white-space: nowrap; }
-/* ---------------- calendar supporting pane (#67) ----------------
- * The week grid is the primary content, the week summary is supplementary.
- * The summary keeps its position above the grid (its long-standing spot; the
- * grid is an internally-scrolling 24h surface, so below-the-fold placement
- * would bury the summary and its invoice CTA) until the viewport is wide
- * enough for the strip to hold its grid minimum beside the pane. The strip
- * falls back to the agenda at 639px (#580); beside the rail, margins, gap,
- * and the 412px pane it crosses that floor around 1231px, and the
- * side-by-side layout starts at 1280px (#1077), the next standard
- * breakpoint up, with margin to spare. Below it, a side rail
- * squeezes the strip under 639px at ordinary laptop widths and the grid
- * flips to the phone agenda; at the old 840px start it flipped back and
- * forth across a single resize (grid at 839, agenda 900–1150, grid at 1199,
- * agenda again at 1200 when the pane widened). #347: the week-nav lives at
- * the top of the summary aside, so the grid is just summary + grid areas;
- * DOM order aside → grid stacks the summary above the grid on narrow
- * screens without a wrapper. */
-.cal-pane-layout { display: grid; flex: 1; min-height: 0; min-width: 0;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: "summary" "grid";
-  grid-template-rows: auto minmax(0, 1fr); }
-.cal-supporting { grid-area: summary; display: flex; flex-direction: column; gap: 14px; margin: 10px 0 12px; min-width: 0; }
-.cal-supporting .week-nav { margin: 0; }
-.cal-supporting .ui-target, .cal-supporting .week-clients, .cal-supporting .cal-hint { margin: 0; }
-/* #945: on narrow viewports the week summary ("forehead") eats the scroll
-   area — compact it so the day list gets substantially more room. Desktop
-   is untouched. */
-@media (max-width: 839px) {
-  .cal-supporting { gap: 6px; margin: 4px 0 6px; }
-  .cal-supporting .week-nav h1 { font-size: var(--font-size-xl); line-height: 28px; }
-  .cal-supporting .cal-summary .cal-summary-total { font-size: var(--font-size-xl); line-height: 28px; }
-  .cal-supporting .nudge-chip { padding: 4px 10px; }
-  .cal-supporting .ui-target-inline { gap: 8px; }
-  .cal-supporting .week-clients { gap: 4px 12px; font-size: var(--font-size-sm); }
-  .cal-supporting .cal-hint { font-size: 0.6875rem; line-height: 16px; }
-}
 /* #542: the week-over-week delta's trend icon rides the muted label baseline
    at label size — the same 14px treatment the Stripe paid chip's icon gets. */
 .cal-summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; }
@@ -1197,42 +1080,7 @@ body.app-fixed .ui-shell-main { min-height: 0; }
 .cal-summary .nudge-chip { grid-row: 3; grid-column: 1 / -1; justify-self: start; margin: 10px 0 14px; }
 .cal-summary .nudge-chip--solo { grid-row: 1; grid-column: 2; justify-self: end; align-self: center; margin: 0; }
 .cal-summary .cal-delta svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 2px; }
-.cal-pane-layout .cal-carousel { grid-area: grid; }
 
-/* Intermediate calendar widths (840–1279px): the summary stacks above the
- * grid, so keep it to one compact band — total and billable on one line,
- * the zinvoice action beside the week arrows, and no hint row. */
-.week-nav-actions .nudge-nav { display: none; }
-@media (min-width: 840px) and (max-width: 1279px) {
-  .cal-supporting { gap: 6px; margin: 4px 0 8px; }
-  .cal-supporting .cal-summary { display: flex; align-items: baseline; gap: var(--spacing-sm); flex-wrap: wrap; }
-  .cal-supporting .cal-summary-total { font-size: var(--font-size-heading-2); }
-  .cal-supporting .cal-summary-sub { margin: 0; }
-  .cal-supporting .cal-summary .nudge-chip { display: none; }
-  .week-nav-actions .nudge-nav { display: inline-flex; min-height: var(--control-height); padding: 0 var(--spacing-sm); margin: 0; align-self: center; }
-  .cal-supporting .cal-hint { margin: 0; font-size: 0.6875rem; line-height: 16px; }
-}
-@media (min-width: 1280px) {
-  .cal-pane-layout { grid-template-columns: minmax(0, 1fr) var(--layout-supporting-pane);
-    grid-template-areas: "grid summary"; grid-template-rows: minmax(0, 1fr); column-gap: var(--layout-pane-gap); }
-  .cal-supporting { margin: 8px 0 0; min-height: 0; overflow-y: auto; }
-}
-/* calendar specifics: the week grid is the scroll region, headers stick */
-body.app-fixed #week { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-body.app-fixed .cal-scroll { flex: 1; min-height: 0; overflow-y: auto; }
-.cal-scroll .ui-viz-heads { position: sticky; top: 0; z-index: 5; background: var(--color-bg-layout); }
-.cal-scroll { overflow-x: clip; border-radius: var(--radius-lg); }
-.cal-legend { display: flex; align-items: center; gap: var(--spacing-xs); flex-wrap: wrap; padding: var(--spacing-xs) var(--spacing-xxs) 0; }
-.cal-legend-export { margin-left: auto; }
-/* In-place week refresh (#65): load-entrance animations are suppressed while
-   the #week section is swapped, so saving an entry never replays the page. */
-#week.no-enter [data-enter],
-#week.no-enter .nudge-chip { animation: none !important; }
-/* One-time highlight on the entry that was just created/updated. */
-@keyframes cal-flash {
-  0% { filter: brightness(1.7); }
-  100% { filter: brightness(1); }
-}
 
 /* Dialog shells — the ui-dialog pattern (bg-elevated + modal shadow)
    carried on the shared scrim/shell hooks the dialog scripts drive. */
@@ -1769,7 +1617,7 @@ body.app-fixed .cal-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 
 /* Uninvoiced hours nudge chip on the calendar. */
 .nudge-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; font-size: var(--font-size); font-weight: 500;
-  align-self: flex-start; /* #week is a flex column; don't stretch full width */
+  align-self: flex-start; /* in a flex column, don't stretch full width */
   background: var(--color-bg-elevated);
   color: var(--color-text);
   border-radius: var(--radius); padding: 8px 16px; margin: 0 0 14px;
@@ -2018,45 +1866,191 @@ body.app-fixed .cal-scroll { flex: 1; min-height: 0; overflow-y: auto; }
 .skel-stack { display: flex; flex-direction: column; gap: 12px; }
 .skel-row { height: 64px; border-radius: var(--radius-lg); }
 
-/* -------- calendar skeleton (#322): the placeholder mirrors
-   .cal-pane-layout so the htmx week swap lands without a layout flash. */
-/* #572: week carousel — three pre-rendered week strips in an overflow-hidden
-   viewport; chevron pans translate the track one viewport (±100%) on a pure
-   transform. Each strip is a container: wide strips show the 24h grid, narrow
-   ones the week agenda. */
-.cal-carousel { grid-area: grid; overflow: hidden; min-width: 0; min-height: 0;
-  border-radius: var(--radius-lg); }
-.cal-track { display: flex; height: 100%; width: 100%; transform: translateX(-100%);
-  transition: transform 260ms cubic-bezier(.2,0,0,1); }
-.cal-track.no-anim { transition: none; }
-.cal-strip { flex: 0 0 100%; min-width: 0; min-height: 0;
-  display: flex; flex-direction: column; container-type: inline-size; }
-.cal-strip > .cal-scroll { flex: 1; min-height: 0; min-width: 0; }
-/* Recycled strips repopulate in the background — no entrance replay. */
-.cal-strip.no-enter [data-enter] { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .cal-track { transition: none; }
-}
-/* Narrow strips: the 24h grid gives way to the week agenda. #580: the
-   breakpoint is on the strip, which the rail + margins + summary pane
-   narrow well below the viewport — 799px of container was ~1300px of
-   viewport, so ordinary laptops got the fallback. 639px keeps the grid
-   (lanes >= ~85px) on laptop widths; phones still get the agenda. */
-.cal-strip > .ui-week { display: none; }
-@container (max-width: 639px) {
-  .cal-strip > .cal-scroll { display: none; }
-  .cal-strip > .ui-week { display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0;
-    overflow-y: auto; padding: 2px 2px 16px; }
-}
-/* #781: the week-summary hint teaches the grid's drag-to-create gesture, but
-   on the narrow agenda the gesture is the per-day + button. Both variants
-   render; the client toggles .cal-agenda-hint on <body> by strip width. A
-   container query can't do this — the aside isn't a strip descendant — so the
-   JS mirrors the 639px breakpoint above exactly. */
-.cal-hint-agenda { display: none; }
-.cal-agenda-hint .cal-hint-grid { display: none; }
-.cal-agenda-hint .cal-hint-agenda { display: inline; }
-
 /* #753: Zimer mascot placements — subtle, never competing with CTAs. */
 .empty-mascot { width: 132px; height: auto; }
 .demo-banner .demo-mascot { flex: none; width: 44px; height: 44px; }
+
+/* ================= Calendar (#1579) =================
+ * Day: one horizontal timeline, sun-up to sundown per day, nights folded
+ * between days. Week: vertical columns midnight to midnight, nights folded
+ * into bands at the top and foot. Both fill the height the page leaves. */
+.cal { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--spacing-sm); }
+.cal-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacing-sm); }
+.cal-top .ui-page-title { margin: 0; }
+.cal-heading { display: flex; align-items: center; gap: var(--spacing); min-width: 0; }
+.cal-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-xs); }
+.cal-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.cal-panel[hidden] { display: none; }
+.wk-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+@media (max-width: 599px) { .cal-panel { flex: none; height: 70dvh; } }
+
+/* segmented control */
+.ui-segmented { display: inline-flex; padding: 2px; gap: 2px; background: var(--color-fill-tertiary); border: 1px solid var(--color-border-secondary); border-radius: var(--radius); }
+.ui-segmented-item { box-sizing: border-box; display: inline-flex; align-items: center; height: 28px; padding: 0 var(--spacing-sm); border-radius: var(--radius-sm); font-size: var(--font-size-sm); color: var(--color-text-secondary); text-decoration: none; }
+.ui-segmented-item:hover { color: var(--color-text); }
+.ui-segmented-item.is-selected { background: var(--color-bg-elevated); color: var(--color-text); box-shadow: 0 0 0 1px var(--color-border); }
+.ui-segmented-item:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 1px; }
+
+/* stats button + popovers */
+.cal-pop-anchor { position: relative; }
+.cal-stats-btn { box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--spacing-xs); height: 36px; padding: 0 var(--spacing-sm); background: transparent; border: 1px solid var(--color-border); border-radius: var(--radius); color: var(--color-text-secondary); font: inherit; font-size: var(--font-size-sm); cursor: pointer; }
+.cal-stats-btn:hover, .cal-stats-btn[aria-expanded="true"] { background: var(--color-fill-tertiary); color: var(--color-text); }
+.cal-stats-btn:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.cal-stats-total { font-weight: 600; color: var(--color-text); font-family: var(--font-family-code); }
+.cal-stats-meter { width: 64px; height: 4px; border-radius: 999px; background: var(--color-fill-secondary); overflow: hidden; }
+.cal-stats-meter i { display: block; height: 100%; width: 0; background: var(--color-primary); border-radius: inherit; }
+.cal-stats-caret { display: inline-flex; color: var(--color-text-tertiary); transition: transform 150ms var(--motion-easing-standard); }
+.cal-stats-caret svg { width: 16px; height: 16px; transform: rotate(90deg); }
+.cal-stats-btn[aria-expanded="true"] .cal-stats-caret { transform: rotate(180deg); }
+.cal-pop { position: absolute; top: calc(100% + var(--spacing-xs)); left: 0; z-index: 40; box-sizing: border-box; width: 340px; max-width: calc(100vw - 32px); padding: var(--spacing); display: grid; gap: var(--spacing); background: var(--color-bg-elevated); border: 1px solid var(--color-border-secondary); border-radius: var(--radius-lg); box-shadow: var(--box-shadow-secondary); }
+.cal-pop[hidden] { display: none; }
+.cal-key-pop { left: auto; right: 0; width: 380px; gap: var(--spacing-sm); }
+.cal-stats-pop .cal-summary .nudge-chip { margin: var(--spacing-xs) 0 0; background: var(--color-fill-secondary); }
+.cal-stats-pop .cal-summary .nudge-chip:hover { background: var(--color-fill); }
+.cal-stats-pop .week-clients, .cal-stats-pop .ui-target-inline { margin: 0; }
+.cal-stats-bars { display: grid; gap: var(--spacing-sm); }
+.cal-stats-export { justify-self: start; }
+.cal-key-title { font-weight: 600; }
+.cal-key-row { display: grid; grid-template-columns: 132px 1fr; gap: var(--spacing-sm); align-items: center; font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.cal-key-row b { color: var(--color-text); font-weight: 600; }
+.cal-key-sample { position: relative; height: 36px; }
+.cal-key-hues { display: flex; gap: var(--spacing-xxs); }
+.cal-key-hues i { width: 14px; height: 14px; border-radius: var(--radius-xs); }
+
+/* ---- Day timeline ---- */
+.tl { flex: 1; min-height: 0; position: relative; overflow-x: auto; overflow-y: hidden; overflow-anchor: none; overscroll-behavior-x: contain; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg-container); }
+.tl:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.tl-track { display: flex; width: max-content; height: 100%; }
+.tl-day { position: relative; flex: none; display: flex; flex-direction: column; }
+.tl-day + .tl-night, .tl-night + .tl-day { border-left: 1px solid var(--night-line); }
+.tl-day-head { position: sticky; left: 0; display: inline-flex; align-self: flex-start; gap: var(--spacing-xs); align-items: center; height: 36px; padding: 0 var(--spacing-sm); font-size: var(--font-size-sm); white-space: nowrap; }
+.tl-day-name { font-weight: 500; display: inline-flex; gap: var(--spacing-xxs); align-items: center; }
+.tl-day-name svg { width: 14px; height: 14px; }
+.tl-day.is-today .tl-day-name { font-weight: var(--font-weight-strong); }
+.tl-hours { position: relative; display: block; height: 24px; border-bottom: 1px solid var(--color-border); }
+.tl-hour { position: absolute; bottom: 4px; padding-left: var(--spacing-xxs); font-size: var(--font-size-sm); color: var(--color-text-tertiary); white-space: nowrap; }
+.tl-hour::before { content: ""; position: absolute; left: 0; bottom: -4px; height: 8px; border-left: 1px solid var(--color-border); }
+/* a lane: hour lines, fainter half-hour lines */
+.tl-lane { position: relative; flex: 1; cursor: crosshair; touch-action: pan-x;
+  background-image:
+    repeating-linear-gradient(to right, var(--color-border-secondary) 0 1px, transparent 1px var(--hour)),
+    repeating-linear-gradient(to right, transparent 0 calc(var(--hour) / 2), var(--color-fill-tertiary) calc(var(--hour) / 2) calc(var(--hour) / 2 + 1px), transparent calc(var(--hour) / 2 + 1px) var(--hour)); }
+.tl-lane.is-down { flex: none; touch-action: pan-y;
+  background-image:
+    repeating-linear-gradient(to bottom, var(--color-border-secondary) 0 1px, transparent 1px var(--hour)),
+    repeating-linear-gradient(to bottom, transparent 0 calc(var(--hour) / 2), var(--color-fill-tertiary) calc(var(--hour) / 2) calc(var(--hour) / 2 + 1px), transparent calc(var(--hour) / 2 + 1px) var(--hour)); }
+.tl-now { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--color-error); pointer-events: none; z-index: 2; }
+.tl-lane.is-down .tl-now { left: 0; right: 0; bottom: auto; width: auto; height: 2px; }
+.tl-slot { position: absolute; top: 0; bottom: 0; box-sizing: border-box; background: var(--color-primary-bg); border: 1px dashed var(--color-primary-border); border-radius: var(--radius-sm); pointer-events: none; }
+.tl-lane.is-down .tl-slot { left: var(--spacing-xxs); right: var(--spacing-xxs); bottom: auto; min-height: 16px; }
+.tl-slot span { position: absolute; left: var(--spacing-xxs); top: var(--spacing-xxs); font-size: var(--font-size-sm); color: var(--color-primary); white-space: nowrap; line-height: 1; }
+.tl-lane.is-down .tl-slot span { top: 50%; translate: 0 -50%; }
+
+/* nights: a cool tint so night reads as its own section */
+:root { --night-bg: color-mix(in srgb, var(--color-info) 7%, var(--color-bg-container)); --night-fold: color-mix(in srgb, var(--color-info) 12%, var(--color-bg-container)); --night-line: color-mix(in srgb, var(--color-info) 22%, transparent); }
+.tl-night { flex: none; display: flex; overflow: hidden; background-color: var(--night-fold); }
+.tl-night-toggle, .wk-fold { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: var(--spacing-xs); padding: 0; border: 0; cursor: pointer; font: inherit;
+  color: color-mix(in srgb, var(--color-info) 70%, var(--color-text-tertiary)); background-color: transparent;
+  background-image: repeating-linear-gradient(135deg, var(--night-line) 0 1px, transparent 1px 8px); }
+.tl-night-toggle { position: relative; width: 36px; flex-direction: column; }
+/* now, inside a folded night: a red line on its band */
+.tl-night.has-now .tl-night-toggle::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--color-error); }
+.wk-band.has-now > .wk-fold::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: var(--color-error); }
+.tl-night-toggle:hover, .wk-fold:hover { background-color: color-mix(in srgb, var(--color-info) 18%, var(--color-bg-container)); color: var(--color-info); }
+.tl-night-toggle:focus-visible, .wk-fold:focus-visible, .tl-night-fold:focus-visible, .wk-axis-fold:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.tl-night-toggle svg, .wk-fold svg { width: 14px; height: 14px; }
+.tl-dots { display: flex; flex-direction: column; gap: var(--spacing-xxs); }
+.tl-dot { display: inline-block; width: 6px; height: 6px; border-radius: 999px; background: var(--entry); flex: none; }
+.tl-night-body { position: relative; flex: none; display: none; flex-direction: column; background-color: var(--night-bg); }
+.tl-night.is-open .tl-night-toggle, .tl-night.is-closing .tl-night-toggle { display: none; }
+.tl-night.is-open .tl-night-body, .tl-night.is-closing .tl-night-body { display: flex; }
+.tl-night-fold { box-sizing: border-box; display: block; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tl-night-fold .tl-day-head { display: flex; width: max-content; }
+.tl-night-fold:hover, .wk-axis-fold:hover { background-color: color-mix(in srgb, var(--color-info) 18%, var(--color-bg-container)); }
+.tl-night-body .tl-day-name, .tl-night-body .tl-hour, .wk-band .tl-hour { color: color-mix(in srgb, var(--color-info) 60%, var(--color-text-tertiary)); }
+.tl-night-fold:hover .tl-hour, .tl-night-fold:hover .tl-day-name, .wk-axis-fold:hover .tl-hour { color: var(--color-info); }
+.tl-fold-hint { opacity: 0; transition: opacity 150ms var(--motion-easing-standard); }
+.tl-night-fold:hover .tl-fold-hint, .tl-night-fold:focus-visible .tl-fold-hint { opacity: 1; }
+.tl-night .tl-lane, .wk-band .tl-lane { background-color: var(--night-bg); }
+
+/* ---- Week ---- */
+.wk { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wkv { flex: 1; min-height: 0; display: flex; align-items: flex-start; overflow: hidden; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-bg-container); }
+.wkv.is-scrolling { overflow-y: auto; }
+.wkv-axis { flex: none; width: 56px; border-right: 1px solid var(--color-border); }
+.wkv-axis-head, .wk-label { position: sticky; top: 0; z-index: 3; box-sizing: border-box; height: 48px; border-bottom: 1px solid var(--color-border); background: var(--color-bg-container); }
+.wkv-axis-day { position: relative; height: var(--day-h); }
+.wkv-axis .tl-hour, .wkv-axis-day .tl-hour { left: auto; right: var(--spacing-xxs); bottom: auto; padding: 0; transform: translateY(-50%); }
+.wkv-axis .tl-hour::before { display: none; }
+.wkv-axis .tl-hour:first-child { transform: none; }
+.wk-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.wk-col + .wk-col { border-left: 1px solid var(--color-border-secondary); }
+.wk-label { display: flex; flex-direction: column; justify-content: center; gap: 2px; width: 100%; padding: 0 var(--spacing-xs); border: 0; border-bottom: 1px solid var(--color-border); color: inherit; font: inherit; font-size: var(--font-size-sm); text-align: left; white-space: nowrap; cursor: pointer; }
+.wk-label:hover { background: var(--color-fill-quaternary); }
+.wk-label:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.wk-label-day { font-weight: 500; }
+.wk-col.is-today .wk-label-day { font-weight: var(--font-weight-strong); }
+.wk-day { height: var(--day-h); transition: height 280ms var(--motion-easing-standard); }
+.wkv-axis-day { transition: height 280ms var(--motion-easing-standard); }
+/* a night band: folded to 24px, opened to its hours; its content keeps its
+   full height and is revealed as the band grows */
+.wk-band { position: relative; height: 24px; overflow: hidden; background-color: var(--night-fold); transition: height 280ms var(--motion-easing-standard); }
+.wk-band[data-half="early"] { border-bottom: 1px solid var(--night-line); }
+.wk-band[data-half="late"] { border-top: 1px solid var(--night-line); }
+.wk-band[data-half="early"] > .tl-lane, .wk-band[data-half="early"] > .wk-axis-fold { height: var(--early-h); }
+.wk-band[data-half="late"] > .tl-lane, .wk-band[data-half="late"] > .wk-axis-fold { height: var(--late-h); }
+.wk-band > .wk-fold { position: absolute; inset: 0; z-index: 2; width: 100%; background-color: var(--night-fold); transition: opacity 160ms var(--motion-easing-standard); }
+.wk.open-early .wk-band[data-half="early"], .wk.open-late .wk-band[data-half="late"] { height: var(--early-h); }
+.wk.open-late .wk-band[data-half="late"] { height: var(--late-h); }
+.wk-band > .wk-fold:hover { background-color: color-mix(in srgb, var(--color-info) 18%, var(--color-bg-container)); }
+.wk.open-early .wk-band[data-half="early"] > .wk-fold, .wk.open-late .wk-band[data-half="late"] > .wk-fold { opacity: 0; pointer-events: none; }
+.wk-axis-fold { position: relative; display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; background: var(--night-bg); font: inherit; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .wk-band, .wk-day, .wkv-axis-day, .wk-band > .wk-fold { transition: none; } }
+
+/* ================= Entry cards (DESIGN.md › Entry cards) =================
+ * hue = client · fill strength = billing state · sheen = running ·
+ * dashed edge = continues / draft. Opaque: tints mix into the surface. */
+.ui-entry-card {
+  --entry: var(--color-text-tertiary);
+  --card-bg: color-mix(in srgb, var(--entry) 18%, var(--color-bg-container));
+  --card-line: color-mix(in srgb, var(--entry) 50%, var(--color-bg-container));
+  position: absolute; box-sizing: border-box; overflow: hidden; cursor: grab; touch-action: none;
+  background-color: var(--card-bg); border: 1px solid var(--card-line); border-radius: var(--radius-sm);
+  color: var(--color-text); font-size: var(--font-size-sm); }
+.ui-entry-card:hover { --card-bg: color-mix(in srgb, var(--entry) 26%, var(--color-bg-container)); }
+.ui-entry-card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.ui-entry-card.is-dragging { --card-line: color-mix(in srgb, var(--entry) 80%, var(--color-bg-container)); box-shadow: var(--box-shadow-secondary); z-index: 3; cursor: grabbing; }
+.ui-entry-card-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui-entry-card-meta { color: var(--color-text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* down (Week): text reads normally, top-left */
+.ui-entry-card-down { left: var(--spacing-xxs); right: var(--spacing-xxs); min-height: 20px; padding: 2px var(--spacing-xxs); line-height: 1.2; }
+.ui-entry-card-down .ui-entry-card-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.ui-entry-card-down.is-short .ui-entry-card-body { display: flex; align-items: center; gap: var(--spacing-xxs); height: 100%; }
+.ui-entry-card-down.is-short .ui-entry-card-title { display: block; white-space: nowrap; flex: 0 0 auto; max-width: 100%; }
+.ui-entry-card-down.is-short .ui-entry-card-meta { flex: 0 1 auto; min-width: 0; text-overflow: clip; }
+/* across (Day): text reads bottom to top, centred; times left, title right */
+.ui-entry-card-across { top: var(--spacing-xs); bottom: var(--spacing-xs); display: flex; align-items: center; justify-content: center; padding: var(--spacing-xs) var(--spacing-xxs); }
+.ui-entry-card-across .ui-entry-card-body { writing-mode: vertical-lr; transform: rotate(180deg); max-height: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--spacing-xxs); text-align: center; }
+.ui-entry-card-across .ui-entry-card-title { font-size: var(--font-size); max-inline-size: 100%; }
+.ui-entry-card-across .ui-entry-card-meta { max-inline-size: 100%; }
+.ui-entry-card-across.is-short .ui-entry-card-meta { display: none; }
+/* billing state */
+.ui-entry-card.is-invoiced, .ui-entry-card.is-invoiced:hover {
+  --card-bg: color-mix(in srgb, var(--entry) 7%, var(--color-bg-container)); --card-line: var(--color-border); color: var(--color-text-secondary); }
+.ui-entry-card.is-locked { cursor: default; }
+.ui-entry-card.is-nonbillable { --card-bg: var(--color-bg-container); }
+.ui-entry-card.is-nonbillable:hover { --card-bg: color-mix(in srgb, var(--entry) 8%, var(--color-bg-container)); }
+/* running: a slow sheen; one tile is twice the card, shifted by exactly one
+   tile per loop so the last frame is the first */
+.ui-entry-card.is-running { cursor: default;
+  background-image: linear-gradient(100deg, transparent 0 35%, color-mix(in srgb, var(--entry) 22%, transparent) 50%, transparent 65% 100%);
+  background-size: 200% 100%; animation: entry-live 2.4s linear infinite; }
+@keyframes entry-live { from { background-position: 200% 0; } to { background-position: 0% 0; } }
+@media (prefers-reduced-motion: reduce) { .ui-entry-card.is-running { animation: none; background-position: 50% 0; } }
+/* structure: a dashed edge where the entry carries on */
+.ui-entry-card-across.is-cut-start { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px dashed var(--entry); }
+.ui-entry-card-across.is-cut-end { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 2px dashed var(--entry); }
+.ui-entry-card-down.is-cut-start { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 1px dashed var(--entry); min-height: 0; }
+.ui-entry-card-down.is-cut-end { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom: 2px dashed var(--entry); }
+/* a draft being drawn: the accent, dashed */
+.ui-entry-card.is-draft { --entry: var(--color-primary); --card-bg: var(--color-primary-bg); border: 1px dashed var(--color-primary); }

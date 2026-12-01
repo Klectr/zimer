@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDb } from "../db.ts";
 import { createDomain } from "./domain.ts";
-import { createCalendarViews } from "../views/calendar.ts";
+import { createCalendarViews, dayIndex } from "../views/calendar.ts";
 import { createTimerViews } from "../views/timer.ts";
 import { bareWallToIso, entryDay, onWallDays, validTz, wallDayParam, wallParts, wallToIso, widenedWindow, ymdOf } from "./wall.ts";
 
@@ -115,20 +115,20 @@ describe("the travel case on the calendar (#1081)", () => {
   function calendar(bundle: ReturnType<typeof createDb>) {
     return createCalendarViews({
       db: bundle.db, qOne: bundle.qOne, qRange: bundle.qRange, entrySelect: bundle.ENTRY_SELECT,
-      layout: (_t: string, b: string) => b, projectOptionRows: () => [], weekTargetBar: () => "", calHourPx: 64,
-    } as any);
+      layout: (_t: string, b: string) => b, projectOptionRows: () => [], weekTargetBar: () => "", dayTargetSecs: () => 8 * 3600,
+    });
   }
-  const block = (html: string, desc: string) =>
-    html.match(new RegExp(`<div class="ui-viz-block[^"]*"[^>]*aria-label="Site — ${desc}[^"]*"[^>]*>`))?.[0] ?? "";
+  /* #1579: cards carry the entry's absolute wall minutes (day index × 1440 + minute) */
+  const card = (html: string, desc: string) =>
+    html.match(new RegExp(`<div class="ui-entry-card[^"]*"[^>]*aria-label="Site — ${desc}[^"]*"[^>]*>`))?.[0] ?? "";
+  const at = (ymd: string, hm: string) => { const [h, m] = hm.split(":").map(Number); return String(dayIndex(ymd) * 1440 + h! * 60 + m!); };
 
   test("8–5 logged in California renders 8–5 viewed from New York", () => {
     const { bundle, add } = setup();
     add("2026-09-22T15:00:00.000Z", "2026-09-23T00:00:00.000Z", "America/Los_Angeles", "california"); /* 8am–5pm PDT */
-    const html = calendar(bundle).weekStrip("2026-09-20", "America/New_York");
-    const b = block(html, "california");
-    expect(b).toContain('data-date="2026-09-22"');
-    expect(b).toContain('data-start="08:00"');
-    expect(b).toContain('data-end="17:00"');
+    const b = card(calendar(bundle).calWeek("2026-09-20", "America/New_York"), "california");
+    expect(b).toContain(`data-a="${at("2026-09-22", "08:00")}"`);
+    expect(b).toContain(`data-b="${at("2026-09-22", "17:00")}"`);
     expect(b).toContain('data-tz="America/Los_Angeles"');
   });
 
@@ -137,10 +137,10 @@ describe("the travel case on the calendar (#1081)", () => {
     add("2026-09-21T15:00:00.000Z", "2026-09-22T00:00:00.000Z", "America/Los_Angeles", "monday ca");
     add("2026-09-22T12:00:00.000Z", "2026-09-22T21:00:00.000Z", "America/New_York", "tuesday fl");
     for (const viewer of ["America/Los_Angeles", "America/New_York", "Europe/London"]) {
-      const html = calendar(bundle).weekStrip("2026-09-20", viewer);
-      expect(block(html, "monday ca")).toContain('data-start="08:00"');
-      expect(block(html, "tuesday fl")).toContain('data-start="08:00"');
-      expect(block(html, "tuesday fl")).toContain('data-end="17:00"');
+      const html = calendar(bundle).calWeek("2026-09-20", viewer);
+      expect(card(html, "monday ca")).toContain(`data-a="${at("2026-09-21", "08:00")}"`);
+      expect(card(html, "tuesday fl")).toContain(`data-a="${at("2026-09-22", "08:00")}"`);
+      expect(card(html, "tuesday fl")).toContain(`data-b="${at("2026-09-22", "17:00")}"`);
     }
   });
 
@@ -149,10 +149,8 @@ describe("the travel case on the calendar (#1081)", () => {
     /* Sat Sep 26 10:30pm PDT = Sun Sep 27 1:30am EDT — the next week in New York. */
     add("2026-09-27T05:30:00.000Z", "2026-09-27T06:00:00.000Z", "America/Los_Angeles", "late saturday");
     const cal = calendar(bundle);
-    const thisWeek = cal.weekStrip("2026-09-20", "America/New_York");
-    expect(block(thisWeek, "late saturday")).toContain('data-date="2026-09-26"');
-    expect(block(thisWeek, "late saturday")).toContain('data-start="22:30"');
-    expect(block(cal.weekStrip("2026-09-27", "America/New_York"), "late saturday")).toBe("");
+    expect(card(cal.calWeek("2026-09-20", "America/New_York"), "late saturday")).toContain(`data-a="${at("2026-09-26", "22:30")}"`);
+    expect(card(cal.calWeek("2026-09-27", "America/New_York"), "late saturday")).toBe("");
   });
 });
 

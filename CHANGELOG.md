@@ -2,6 +2,13 @@
 
 What's new in Zimer, newest first.
 
+## 2026-12-01
+
+- **A new calendar: your day as a timeline.** The calendar opens on today as one long strip you scroll sideways, from morning to evening, day after day, as far back or ahead as you like. Nights fold into a thin band between days; click one to open it when you worked late. Switch to Week for the whole week in columns, with the small hours and late evenings tucked into bands at the top and bottom.
+- **Drag to log, move, and resize time.** Drag across empty time to log it, drag an entry to move it (into the evening, or to another day), and drag its edge to change its length. Entries never overlap: a drag stops at the next entry. Hover shows the 15-minute slot you're on.
+- **Entries tell you their state at a glance.** Color is the client. A soft fill is billable time, a faded one is on a Zinvoice, an outline is non-billable, and a gentle shimmer means the Zimer is running. A Key in the header explains it all.
+- **Stats are one click away.** The header shows the hours in view against your target; click it for totals, billable time, clients, and the Zinvoice shortcut, so the calendar gets the whole page.
+
 ## 2026-11-21
 
 - **Zimer has a new look, everywhere.** Every page follows one design system: calmer surfaces, one type and spacing scale, and a single pumpkin accent for the action that matters most. Icons replace text symbols, and buttons say what they do.

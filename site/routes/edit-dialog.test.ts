@@ -43,7 +43,7 @@ function setup() {
     qInvoices: { all: () => [] } as any,
     notFoundPage: noop, errorPage: noop,
     dashboardPage: noop,
-    timerPartial: noop, todayPartial: noop, weekInner: noop, weekStrip: noop,
+    timerPartial: noop, todayPartial: noop, calDays: noop, calWeek: noop,
     calendarPage: noop, editPage: views.editPage, editEntryDialog: views.editEntryDialog,
     managePage: noop, clientSelection: () => null, clientDialogBody: noop, clientDialogProjects: noop, manageListsOob: noop,
     bizProfileSection: noop, dailyTargetControl: noop, preferencesSection: noop, clientSettingsForm: noop, themeSectionHtml: noop, themeDotsHtml: noop, settingsPage: noop,
