@@ -28,9 +28,19 @@ export const shellStories: Story[] = [
       appSidebar({
         items: NAV,
         active: "invoices",
+        collapsible: true,
         footer: `<span style="font-size:var(--font-size-sm);color:var(--color-text-secondary)">Gail's workspace</span>`,
       }) +
       `<div style="padding:16px;color:var(--color-text-secondary);font-size:var(--font-size-sm)">Content area</div></div>`,
+  },
+  {
+    id: "shell-sidebar-rail",
+    group: "Shell",
+    title: "Sidebar — collapsed rail",
+    render: () =>
+      `<div style="display:flex;height:340px;border:1px solid var(--color-border-secondary);border-radius:12px">` +
+      appSidebar({ items: NAV, active: "invoices", collapsible: true, collapsed: true }) +
+      `<div style="padding:16px;color:var(--color-text-secondary);font-size:var(--font-size-sm)">Hover an icon for its label.</div></div>`,
   },
   {
     id: "shell-full",
