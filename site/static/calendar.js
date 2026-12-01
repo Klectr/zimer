@@ -88,7 +88,7 @@
   /* days load two weeks at a time as either edge comes within a screen and a
      half; far days drop so the strip stays ~10 weeks wide */
   function extend() {
-    if (mode !== "day" || !tl.clientWidth || !first) return;
+    if (navigating || mode !== "day" || !tl.clientWidth || !first) return;
     var sl = tl.scrollLeft, cw = tl.clientWidth;
     if (!loading.end && tl.scrollWidth - (sl + cw) < cw * 1.5) {
       loading.end = true; var from = shift(last, 1), g = gen;

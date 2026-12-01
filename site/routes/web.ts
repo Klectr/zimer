@@ -493,7 +493,13 @@ export function createWebRouter(deps: WebDeps) {
              reachable from here; everything else redirects. Self-host never
              gates. */
           if (HOSTED && inactiveAuthedUser && inactiveAuthedUser(req)) {
-            return new Response(null, { status: 302, headers: { Location: "/billing" } });
+            /* #1595: same failure as the login bounce above — an HTMX
+               request follows the 302 and swaps the billing wall into
+               whatever region it was feeding. 401 + HX-Redirect makes
+               HTMX navigate the whole page instead. */
+            return isHtmx(req)
+              ? new Response(null, { status: 401, headers: { "HX-Redirect": "/billing" } })
+              : new Response(null, { status: 302, headers: { Location: "/billing" } });
           }
           const {
             db, dbPath, qRunning, qOne, qRange, qInvoice, qInvoices,

@@ -69,7 +69,7 @@ function webSetup(accounts: ReturnType<typeof createAccountsDb>, gate: any, host
     tokensEqual: (a: string, b: string) => a === b,
     html: (body: string, status = 200, extra: Record<string, string> = {}) => new Response(body, { status, headers: extra }),
     json: (data: unknown, status = 200) => Response.json(data, { status }),
-    isHtmx: () => false,
+    isHtmx: (req: Request) => req.headers.get("HX-Request") === "true", /* #1595: real check so the gate's HTMX bounce is testable */
     csvResponse: (f: string) => new Response(f),
     shareOrigin: () => origin,
     PORT: 3000,
@@ -86,18 +86,20 @@ function webSetup(accounts: ReturnType<typeof createAccountsDb>, gate: any, host
   return { handleWeb };
 }
 
-async function webGet(handleWeb: any, path: string, cookie?: string) {
+async function webGet(handleWeb: any, path: string, cookie?: string, htmx = false) {
   const headers: Record<string, string> = {};
   if (cookie) headers.cookie = cookie;
+  if (htmx) headers["HX-Request"] = "true";
   const req = new Request(`http://x${path}`, { headers });
   return (await handleWeb(req, new URL(req.url), path, "GET"))!;
 }
 
 /* #912: POST helper for the CSRF-guard era — no Origin header, which the
    guard treats as allowed (same as curl and the existing test clients). */
-async function webPost(handleWeb: any, path: string, cookie?: string) {
+async function webPost(handleWeb: any, path: string, cookie?: string, htmx = false) {
   const headers: Record<string, string> = {};
   if (cookie) headers.cookie = cookie;
+  if (htmx) headers["HX-Request"] = "true";
   const req = new Request(`http://x${path}`, { method: "POST", headers });
   return (await handleWeb(req, new URL(req.url), path, "POST"))!;
 }
@@ -155,6 +157,20 @@ describe("#736: page gating", () => {
       expect(res.status).toBe(302);
       expect(res.headers.get("location")).toBe("/billing");
     }
+  });
+
+  test("gated HTMX request gets 401 + HX-Redirect to /billing, never the wall to swap in (#1595)", async () => {
+    const { accounts, inactiveAuthedUser } = await hostedAccounts();
+    const { user, cookie } = await signup(accounts);
+    backdate(accounts, user.id, 20);
+    const { handleWeb } = webSetup(accounts, inactiveAuthedUser, true);
+    const res = await webGet(handleWeb, "/partial/timer", cookie, true);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("hx-redirect")).toBe("/billing");
+    expect(res.headers.get("location")).toBeNull();
+    const post = await webPost(handleWeb, "/timer/start", cookie, true);
+    expect(post.status).toBe(401);
+    expect(post.headers.get("hx-redirect")).toBe("/billing");
   });
 
   test("allowlisted surface stays reachable while gated", async () => {
