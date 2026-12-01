@@ -94,7 +94,8 @@ describe("checkForUpdates — transport failures are unreachable", () => {
     expect(await checkForUpdates()).toEqual({ kind: "unreachable" });
   });
   test("valid feed flows through to a real status", async () => {
-    body = JSON.stringify({ releases: { "1": good("1.2.0") } });
+    const [maj, min] = appVersion().split(".").map(Number);
+    body = JSON.stringify({ releases: { [String(maj)]: good(`${maj}.${min + 1}.0`) } });
     status = 200;
     const s = await checkForUpdates();
     expect(s.kind).toBe("update-available");

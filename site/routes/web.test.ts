@@ -42,7 +42,7 @@ function setup() {
     calendarPage: (q: any) => { calendarCalls.push(q); return ""; }, editPage: () => null,
     managePage: views.managePage, clientSelection: views.clientSelection,
     clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, manageListsOob: views.manageListsOob,
-    bizProfileSection: noop, dailyTargetSection: views.dailyTargetSection, dailyTargetControl: views.dailyTargetControl, preferencesSection: views.preferencesSection, clientSettingsForm: views.clientSettingsForm, themeSectionHtml: views.themeSectionHtml, themeDotsHtml: views.themeDotsHtml, settingsPage: noop,
+    bizProfileSection: noop, dailyTargetSection: views.dailyTargetSection, dailyTargetControl: views.dailyTargetControl, preferencesSection: views.preferencesSection, clientSettingsForm: views.clientSettingsForm, themeSectionHtml: views.themeSectionHtml, themeDotsHtml: views.themeDotsHtml, appearanceControlHtml: views.appearanceControlHtml, settingsPage: noop,
     invoicesPage: noop, invoiceNewPage: noop,
     defaultNewInvParams: () => ({}), invoiceStep2: noop,
     invoiceDetailBody: noop, invoiceListOob: noop, invoiceDoc: noop, publicInvoicePage: noop,
@@ -1130,7 +1130,7 @@ function setupSend() {
     calendarPage: noop, editPage: () => null,
     managePage: noop, clientSelection: noop,
     clientDetailBody: noop, clientListOob: noop,
-    bizProfileSection: noop, dailyTargetSection: noop, dailyTargetControl: noop, preferencesSection: noop, clientSettingsForm: noop, themeSectionHtml: noop, themeDotsHtml: noop, settingsPage: noop,
+    bizProfileSection: noop, dailyTargetSection: noop, dailyTargetControl: noop, preferencesSection: noop, clientSettingsForm: noop, themeSectionHtml: noop, themeDotsHtml: noop, appearanceControlHtml: noop, settingsPage: noop,
     invoicesPage: noop, invoiceNewPage: invViews.invoiceNewPage,
     defaultNewInvParams: invViews.defaultNewInvParams, invoiceStep2: invViews.invoiceStep2,
     invoiceDetailBody: invViews.invoiceDetailBody, invoiceListOob: invViews.invoiceListOob, invoiceListRegion: invViews.invoiceListRegion, invoiceDoc: invViews.invoiceDoc, publicInvoicePage: noop,
@@ -1359,7 +1359,7 @@ describe("/manage stacked page (#1203)", () => {
       calendarPage: noop, editPage: () => null,
       managePage: views.managePage, clientSelection: views.clientSelection,
       clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, manageListsOob: views.manageListsOob,
-      bizProfileSection: noop, dailyTargetSection: views.dailyTargetSection, dailyTargetControl: views.dailyTargetControl, preferencesSection: views.preferencesSection, clientSettingsForm: views.clientSettingsForm, themeSectionHtml: views.themeSectionHtml, themeDotsHtml: views.themeDotsHtml, settingsPage: noop,
+      bizProfileSection: noop, dailyTargetSection: views.dailyTargetSection, dailyTargetControl: views.dailyTargetControl, preferencesSection: views.preferencesSection, clientSettingsForm: views.clientSettingsForm, themeSectionHtml: views.themeSectionHtml, themeDotsHtml: views.themeDotsHtml, appearanceControlHtml: views.appearanceControlHtml, settingsPage: noop,
       invoicesPage: noop, invoiceNewPage: noop,
       defaultNewInvParams: () => ({}), invoiceStep2: noop,
       invoiceDetailBody: noop, invoiceListOob: noop, invoiceDoc: noop, publicInvoicePage: noop,
@@ -1445,6 +1445,51 @@ describe("/manage stacked page (#1203)", () => {
     const noneRes = await handleWeb(noneReq, new URL(noneReq.url), "/clients/none/dialog", "GET");
     expect(noneRes!.status).toBe(200);
     expect(await noneRes!.text()).toContain('data-client-name="No client"');
+  });
+});
+
+describe("appearance: light mode", () => {
+  function postAppearance(handleWeb: any, appearance: string, htmx = true) {
+    const form = new FormData();
+    form.append("appearance", appearance);
+    const headers: Record<string, string> = {};
+    if (htmx) headers["HX-Request"] = "true";
+    const req = new Request("http://x/settings/appearance", { method: "POST", body: form, headers });
+    return handleWeb(req, new URL(req.url), "/settings/appearance", "POST");
+  }
+  function getSettingsBody(handleWeb: any) {
+    const req = new Request("http://x/settings", { headers: { "HX-Request": "true" } });
+    return handleWeb(req, new URL(req.url), "/settings", "GET");
+  }
+
+  test("Preferences offers System / Light / Dark, System selected by default", async () => {
+    const { handleWeb } = setup();
+    const body = await (await getSettingsBody(handleWeb)).text();
+    expect(body).toContain('id="appearance-control"');
+    for (const k of ["system", "light", "dark"]) expect(body).toContain(`data-segment="${k}"`);
+    expect(body).toMatch(/class="ui-segmented-item is-selected"[^>]*data-segment="system"/);
+  });
+
+  test("picking Light stores it, re-renders the control, and fires tk-scheme", async () => {
+    const { db, handleWeb } = setup();
+    const res = await postAppearance(handleWeb, "light");
+    expect(res.status).toBe(200);
+    expect(db.query("SELECT value FROM meta WHERE key = 'appearance'").get()).toMatchObject({ value: "light" });
+    expect(res.headers.get("HX-Trigger")).toContain('"tk-scheme":"light"');
+    expect(await res.text()).toMatch(/class="ui-segmented-item is-selected"[^>]*data-segment="light"/);
+  });
+
+  test("an unknown appearance is rejected and nothing is stored", async () => {
+    const { db, handleWeb } = setup();
+    expect((await postAppearance(handleWeb, "sepia")).status).toBe(400);
+    expect(db.query("SELECT value FROM meta WHERE key = 'appearance'").get()).toBeNull();
+  });
+
+  test("a non-htmx post redirects back to /settings", async () => {
+    const { handleWeb } = setup();
+    const res = await postAppearance(handleWeb, "dark", false);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("Location")).toBe("/settings");
   });
 });
 

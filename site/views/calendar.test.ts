@@ -203,6 +203,32 @@ describe("clock12", () => {
   });
 });
 
+/** #1595: the calendar's raw fetches are not HTMX — bounceTarget decides
+ *  when a response is the guard's bounce (HX-Redirect header, or a bare
+ *  401) and the page must navigate instead of swapping the body in. */
+describe("bounceTarget (calendar.js, #1595)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  const body = src.slice(src.indexOf("function bounceTarget(r)"), src.indexOf("function bounced(r)"));
+  const bounceTarget = new Function(`${body}; return bounceTarget;`)() as
+    (r: { status: number; headers: { get: (n: string) => string | null } }) => string | null;
+  const res = (status: number, redir: string | null = null) =>
+    ({ status, headers: { get: (n: string) => (n === "HX-Redirect" ? redir : null) } });
+  test("an HX-Redirect header wins, whatever the status", () => {
+    expect(bounceTarget(res(401, "/login"))).toBe("/login");
+    expect(bounceTarget(res(401, "/billing"))).toBe("/billing");
+  });
+  test("a bare 401 falls back to /login", () => expect(bounceTarget(res(401))).toBe("/login"));
+  test("ordinary responses do not bounce", () => {
+    expect(bounceTarget(res(200))).toBeNull();
+    expect(bounceTarget(res(403))).toBeNull();
+    expect(bounceTarget(res(409))).toBeNull();
+  });
+  test("every calendar fetch carries the HX-Request header set", () => {
+    /* getHtml (days + week fragments), persist, dialog save, delete */
+    expect(src.match(/headers: HX/g)!.length).toBe(4);
+  });
+});
+
 /** The client's no-overlap placement (site/static/calendar.js): a moved
  *  entry lands at the nearest free start that fits its whole length. */
 describe("no-overlap fit (calendar.js)", async () => {

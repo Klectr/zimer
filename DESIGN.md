@@ -72,6 +72,23 @@ Consume tokens by name (`--color-text`, `--color-bg-container`, …). Never hard
 - Status is a tinted chip + a word, never color alone: the functional color's derived Bg tint behind its own hue as text — Draft (neutral), Sent (info), Paid (success), Overdue (error), Running (success, with dot).
 - Each functional color exposes derived ramp tokens (`--color-*-bg` tints for chips and washes, `--color-*-hover` / `--color-*-active` for solid fills, `--color-*-border`); consume the tokens instead of hand-mixing.
 
+### Light scheme
+
+Dark is the reference scheme above. Light mode redefines the same tokens, so components never carry a light variant of their own. The app's `<html data-scheme>` holds the **Appearance** setting (Settings › Preferences): **System** (the default; follows the device), **Light** or **Dark**, stored per workspace and rendered server-side so the first paint is right. Public pages (landing, Zinvoices) keep their own looks.
+
+| Token | Light value |
+|---|---|
+| `colorText` / `Secondary` / `Tertiary` / `Quaternary` | `#18181b` / `#52525b` / `#71717a` / `#a1a1aa` |
+| `colorTextOnFilled` | `#ffffff` (white on saturated fills) |
+| `colorBgLayout` / `colorBgContainer` / `colorBgElevated` / `colorBgSpotlight` | `#ffffff` (the canvas and floating layers are white) |
+| `colorBgContainerSecondary` | `#fafafa` |
+| `colorBorder` / `colorBorderSecondary` | `rgba(0,0,0,0.12)` / `rgba(0,0,0,0.07)` |
+| `colorFill` / `Secondary` / `Tertiary` / `Quaternary` | black at `0.08` / `0.05` / `0.035` / `0.02` |
+| `colorSuccess` / `Warning` / `Error` / `Info` | `#16a34a` / `#d97706` / `#dc2626` / `#2563eb` |
+
+- In light, the canvas is white and cards are faint gray washes with their 1px borders — the same structure as dark (surfaces as translucent washes, borders first), with floating layers white over a border and shadow.
+- Each accent has a light tone deep enough for links and text on white, with white on its fill: Pumpkin `#c2410c`, Crimson `#b91c1c`, Blue `#1d4ed8`, Green `#15803d`, Yellow `#a16207` (`site/lib/theme.ts`).
+
 ## Typography
 
 Geist sets UI and prose (LobeHub's stack verbatim, Chinese fallbacks included); Geist Mono sets numbers, always tabular so totals align. Scale is 12 / 14 / 16 / 20 — there is no 13px; off-scale sizes are drift, round to the nearest step and rank with the text ramp instead. Headings 38 → 16 at weight 600, tight tracking (-0.02em to -0.045em) on large sizes only. Line height is 1.5714 for body text, 1.6667 for small text.
