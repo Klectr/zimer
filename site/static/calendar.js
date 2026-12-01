@@ -166,7 +166,8 @@
       wkHost.innerHTML = h;
       var w = curWeek();
       if (w) { w.classList.toggle("open-early", !!early); w.classList.toggle("open-late", !!late); }
-      fitWeek(); markShort(wkHost); placeNow(); syncWeek();
+      /* header first: its date line changes the height the grid gets to fit */
+      syncWeek(); fitWeek(); markShort(wkHost); placeNow();
     });
   }
   function syncWeek() {
@@ -272,6 +273,9 @@
     if (mode === "day" && !moved && first) goDay(root.dataset.day || todayYmd(), false);
     fitWeek();
   }).observe(root);
+  /* the Week refits whenever its own box changes — the header's date line
+     filling in, fonts loading, the sidebar collapsing — not only the page */
+  if (window.ResizeObserver && wkHost) new ResizeObserver(function () { fitWeek(); }).observe(wkHost);
 
   /* ---------- card helpers ---------- */
   function contOf(el) { return el.closest(".wk, .tl-track"); }
