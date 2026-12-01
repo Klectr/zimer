@@ -142,6 +142,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   ${phHead}
   <link rel="stylesheet" href="${staticUrl("style.css")}">
   ${themeStyle()}
+  ${navRailScript()}
   <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
   <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   <!-- #936: PWA — installable app shell. Manifest + theme color; the service
@@ -160,7 +161,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <!-- #511: skip link — keyboard users jump past the shell straight to content. -->
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="ui-shell">
-    ${appSidebar({ items: navItems, active: active ?? "", footer: shellActions() })}
+    ${appSidebar({ items: navItems, active: active ?? "", footer: shellActions(), collapsible: true })}
     <div class="ui-shell-main">
       <header class="ui-mobile-head" data-enter="1">
         ${logoLockup()}
@@ -255,6 +256,37 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   }
 
   return { layout, publicShell, notFoundPage, noSuchInvoicePage, rateLimitPage, errorPage: serverErrorPage };
+}
+
+/** #1600: the sidebar's icon rail. The viewer's choice lives in
+    localStorage and lands as the nav-rail class on the root element in the head, before
+    first paint, so a page load never flashes the full sidebar or replays
+    the animation. One delegated click handler toggles it; when the width
+    settles, a resize event lets width-fitted views (the calendar) refit. */
+function navRailScript(): string {
+  return `<script>(function(){
+    var d=document.documentElement,K='zimer.nav';
+    try{if(localStorage.getItem(K)==='rail')d.classList.add('nav-rail');}catch(e){}
+    function sync(){
+      var r=d.classList.contains('nav-rail');
+      document.querySelectorAll('.ui-side-toggle').forEach(function(b){
+        b.setAttribute('aria-expanded',r?'false':'true');
+        b.setAttribute('aria-label',r?'Expand sidebar':'Collapse sidebar');
+      });
+    }
+    document.addEventListener('DOMContentLoaded',sync);
+    document.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('.ui-side-toggle');
+      if(!b)return;
+      var r=d.classList.toggle('nav-rail');
+      try{localStorage.setItem(K,r?'rail':'full');}catch(e){}
+      sync();
+      if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)window.dispatchEvent(new Event('resize'));
+    });
+    document.addEventListener('transitionend',function(e){
+      if(e.propertyName==='width'&&e.target.classList&&e.target.classList.contains('ui-side'))window.dispatchEvent(new Event('resize'));
+    });
+  })();</script>`;
 }
 
 /** #1223: the sidebar footer keeps only Log out. Settings is a primary nav

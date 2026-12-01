@@ -289,6 +289,28 @@ textarea.ui-input { height: auto; padding: var(--spacing-xs) var(--spacing-sm); 
 .ui-navitem.is-active { color: var(--color-text); background: var(--color-primary-bg); }
 .ui-navitem.is-active svg { color: var(--color-primary); }
 .ui-side-foot { margin-top: auto; border-top: 1px solid var(--color-border-secondary); padding-top: var(--spacing-sm); }
+/* #1600: the sidebar collapses to a 68px icon rail. Item padding never
+   changes, so the icons hold still while the width, the labels and the
+   wordmark animate; at 68px they sit centered. The viewer's choice rides on
+   the root element (class nav-rail), set before first paint (layout.ts), so a page load
+   never replays the animation. Stories pass .is-rail on the aside instead. */
+.ui-side { transition: width var(--motion-duration-short4) var(--motion-easing-standard); }
+.ui-side .ui-logo { overflow: hidden; white-space: nowrap; transition: gap var(--motion-duration-short4) var(--motion-easing-standard); }
+.ui-side .ui-logo-word, .ui-side .ui-navitem > span { min-width: 0; overflow: hidden; white-space: nowrap; transition: opacity var(--motion-duration-short3) var(--motion-easing-standard); }
+.ui-side .ui-navitem { position: relative; transition: background-color 0.15s ease, color 0.15s ease, gap var(--motion-duration-short4) var(--motion-easing-standard); }
+.ui-side-toggle { margin-top: auto; width: 100%; border: 0; background: transparent; font: inherit; cursor: pointer; text-align: left; }
+.ui-side-toggle + .ui-side-foot { margin-top: var(--spacing-xs); }
+.nav-rail .ui-side, .ui-side.is-rail { width: 68px; }
+:is(.nav-rail .ui-side, .ui-side.is-rail) :is(.ui-logo, .ui-navitem) { gap: 0; }
+:is(.nav-rail .ui-side, .ui-side.is-rail) :is(.ui-logo-word, .ui-navitem > span) { opacity: 0; }
+/* the footer's icon button is as wide as a nav row, so its icon shares the rail's centre line in both states */
+.ui-side-foot .ui-icon-btn { width: calc(var(--spacing-sm) * 2 + 18px); }
+/* rail tooltips: the label to the right of the item, on hover or focus */
+.ui-side .ui-navitem[data-tip]::after { content: attr(data-tip); position: absolute; left: calc(100% + var(--spacing-sm)); top: 50%; transform: translate(-2px, -50%); background: var(--color-bg-spotlight); color: var(--color-text); border: 1px solid var(--color-border-secondary); box-shadow: var(--box-shadow-secondary); border-radius: var(--radius-sm); padding: var(--spacing-xs) var(--spacing-sm); white-space: nowrap; font-size: var(--font-size-sm); line-height: var(--line-height-sm); opacity: 0; visibility: hidden; pointer-events: none; z-index: 30; transition: opacity 0.15s ease, transform 0.15s ease; }
+:is(.nav-rail .ui-side, .ui-side.is-rail) .ui-navitem[data-tip]:is(:hover, :focus-visible)::after { opacity: 1; visibility: visible; transform: translate(0, -50%); }
+@media (prefers-reduced-motion: reduce) {
+  .ui-side, .ui-side .ui-logo, .ui-side .ui-logo-word, .ui-side .ui-navitem, .ui-side .ui-navitem > span { transition: none; }
+}
 
 .ui-app-head { display: flex; align-items: flex-start; gap: var(--spacing-sm); flex-wrap: wrap; margin-bottom: var(--spacing); }
 .ui-stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--spacing-md); margin-bottom: var(--spacing); }

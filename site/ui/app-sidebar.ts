@@ -12,6 +12,8 @@ export interface NavItem {
 export interface NavItemsOptions {
   items: NavItem[];
   active: string;
+  /** #1600: label tooltips, shown only while the sidebar is a rail. */
+  tips?: boolean;
 }
 
 export function navItemsHtml(opts: NavItemsOptions): string {
@@ -20,7 +22,7 @@ export function navItemsHtml(opts: NavItemsOptions): string {
       const active = item.key === opts.active;
       return (
         `<a href="${esc(item.href)}" class="ui-navitem${active ? " is-active" : ""}"` +
-        `${active ? ` aria-current="page"` : ""}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`
+        `${active ? ` aria-current="page"` : ""}${opts.tips ? ` data-tip="${esc(item.label)}"` : ""}>${icon(item.icon)}<span>${esc(item.label)}</span></a>`
       );
     })
     .join("");
@@ -30,10 +32,23 @@ export interface AppSidebarOptions {
   items: NavItem[];
   active: string;
   footer?: string;
+  /** #1600: render the collapse toggle (the layout's script wires it). */
+  collapsible?: boolean;
+  /** #1600: render as the icon rail — for stories; the app sets it per
+   *  viewer with the nav-rail class on the root element before first paint. */
+  collapsed?: boolean;
 }
 
+/** #1600: the sidebar collapses to an icon rail. Labels and the wordmark
+ *  fade as the width animates; in the rail each item shows its label as a
+ *  tooltip and keeps it as its accessible name. */
 export function appSidebar(opts: AppSidebarOptions): string {
-  const links = navItemsHtml(opts);
+  const links = navItemsHtml({ ...opts, tips: true });
+  const rail = !!opts.collapsed;
+  const toggle = opts.collapsible
+    ? `<button type="button" class="ui-navitem ui-side-toggle" aria-expanded="${rail ? "false" : "true"}" ` +
+      `aria-label="${rail ? "Expand sidebar" : "Collapse sidebar"}" data-tip="Expand sidebar">${icon("sidebar")}<span>Collapse</span></button>`
+    : "";
   const footer = opts.footer ? `<div class="ui-side-foot">${opts.footer}</div>` : "";
-  return `<aside class="ui-side">${logoLockup()}<nav aria-label="Primary">${links}</nav>${footer}</aside>`;
+  return `<aside class="ui-side${rail ? " is-rail" : ""}">${logoLockup()}<nav aria-label="Primary">${links}</nav>${toggle}${footer}</aside>`;
 }

@@ -414,3 +414,17 @@ describe("shared control scripts", () => {
     expect(controls).toBeGreaterThan(dialog);
   });
 });
+
+describe("sidebar rail (#1600)", () => {
+  test("the sidebar renders its collapse toggle", () => {
+    const { layout } = createLayoutViews(noRunning);
+    expect(layout("T", "body", "timer")).toContain('class="ui-navitem ui-side-toggle"');
+  });
+  test("the remembered rail is applied in the head, before the body paints", () => {
+    const { layout } = createLayoutViews(noRunning);
+    const html = layout("T", "body", "timer");
+    const railIdx = html.indexOf("classList.add('nav-rail')");
+    expect(railIdx).toBeGreaterThan(-1);
+    expect(railIdx).toBeLessThan(html.indexOf("<body"));
+  });
+});

@@ -30,6 +30,27 @@ describe("appSidebar", () => {
     expect(appSidebar({ items: NAV, active: "timer" })).not.toContain("ui-side-foot");
     expect(appSidebar({ items: NAV, active: "timer", footer: "x" })).toContain("ui-side-foot");
   });
+
+  test("#1600: items carry their label as a rail tooltip", () => {
+    const html = appSidebar({ items: NAV, active: "timer" });
+    expect(html).toContain('data-tip="Zimer"');
+    expect(html).toContain('data-tip="Zinvoices"');
+  });
+
+  test("#1600: the collapse toggle renders only when collapsible", () => {
+    expect(appSidebar({ items: NAV, active: "timer" })).not.toContain("ui-side-toggle");
+    const html = appSidebar({ items: NAV, active: "timer", collapsible: true });
+    expect(html).toContain('class="ui-navitem ui-side-toggle"');
+    expect(html).toContain('aria-expanded="true"');
+    expect(html).toContain('aria-label="Collapse sidebar"');
+  });
+
+  test("#1600: collapsed renders the rail", () => {
+    const html = appSidebar({ items: NAV, active: "timer", collapsible: true, collapsed: true });
+    expect(html).toContain('class="ui-side is-rail"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('aria-label="Expand sidebar"');
+  });
 });
 
 describe("appHeader", () => {
