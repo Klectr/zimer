@@ -319,6 +319,24 @@ describe("t toggle guard", () => {
     await flush();
   });
 
+  /* #1593: the toggle fetch is raw fetch, not HTMX — when the guard
+     answers an expired session with HX-Redirect, the toggle follows it
+     itself instead of flashing "Couldn't toggle the timer". */
+  test("an HX-Redirect response navigates the page", async () => {
+    g.location = { href: "" };
+    try {
+      keyT();
+      expect(fetchCalls).toEqual(["/timer/stop"]);
+      const rs = fetchResolvers;
+      fetchResolvers = [];
+      rs.forEach((r) => r({ ok: false, headers: { get: (n: string) => (n === "HX-Redirect" ? "/login" : null) } }));
+      await flush();
+      expect(g.location.href).toBe("/login");
+    } finally {
+      delete g.location;
+    }
+  });
+
   /* #540: a press with a modal dialog open never toggles — the timer must
      not flip behind the scrim. */
   test("press with an open modal dialog fires nothing", async () => {

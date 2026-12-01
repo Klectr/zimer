@@ -12,7 +12,7 @@ import { createWebRouter } from "./web.ts";
 import { createPublicViews } from "../views/public.ts";
 import { createLayoutViews } from "../views/layout.ts";
 
-function setup(authed = true) {
+function setup(authed = true, withTenant = true) {
   const db = createDb(mkdtempSync(join(tmpdir(), "tk-ops-"))).db;
   const noop = () => "";
   const views = createPublicViews({
@@ -53,7 +53,7 @@ function setup(authed = true) {
     freezeInvoiceSnapshots: () => {},
   };
   const { handleWeb } = createWebRouter({
-    getTenant: () => tenant as any,
+    getTenant: () => (withTenant ? (tenant as any) : null),
     STATIC_DIR: "", TOKEN: "t",
     authedPage: () => authed,
     tokensEqual: (a: string, b: string) => a === b,
@@ -263,5 +263,26 @@ describe("unauthenticated app requests (#1593)", () => {
     const res = await get(handleWeb, "/calendar", false, true);
     expect(res.status).toBe(401);
     expect(res.headers.get("hx-redirect")).toBe("/login");
+  });
+
+  test("an HTMX POST gets the same treatment (hx-post forms are the mutation surface)", async () => {
+    const { handleWeb } = setup(false);
+    const url = new URL("http://x/timer/start");
+    const res = await handleWeb(
+      new Request(url, { method: "POST", headers: { "HX-Request": "true" } }),
+      url, url.pathname, "POST"
+    );
+    expect(res!.status).toBe(401);
+    expect(res!.headers.get("hx-redirect")).toBe("/login");
+  });
+
+  test("authed but tenantless: plain request still 302s, HTMX gets HX-Redirect", async () => {
+    const { handleWeb } = setup(true, false);
+    const plain = await get(handleWeb, "/", true);
+    expect(plain.status).toBe(302);
+    expect(plain.headers.get("location")).toBe("/login");
+    const hx = await get(handleWeb, "/partial/today", true, true);
+    expect(hx.status).toBe(401);
+    expect(hx.headers.get("hx-redirect")).toBe("/login");
   });
 });

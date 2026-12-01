@@ -70,6 +70,10 @@
         headers: { "HX-Request": "true" },
         body: form ? new FormData(form) : new FormData(), // keeps req.formData() on the route happy
       });
+      /* #1593: this fetch is not HTMX, so nothing else honors the guard's
+         HX-Redirect (the expired-session bounce) — follow it by hand. */
+      const redirect = res.headers?.get?.("HX-Redirect");
+      if (redirect) { location.href = redirect; return; }
       if (!res.ok) throw new Error("toggle failed");
       if (running) disarmTicker(); else armTicker();
       refreshCard();
