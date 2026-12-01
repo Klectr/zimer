@@ -1,7 +1,13 @@
-/** Calendar views: the week presentations (ui visualizer grid + ui week
- *  agenda), supporting pane, the entry dialog + inline calendar script,
- *  and the edit-entry page. Week data arrives through injected queries
- *  and helpers; every existing call site keeps working unchanged. */
+/** Calendar views (#1579): the Day timeline (one horizontal strip of days,
+ *  sun-up to sundown, nights folded between them, loaded in chunks as it
+ *  scrolls) and the Week (vertical columns, each a calendar day midnight to
+ *  midnight, nights folded into bands at the top and foot). Both draw entry
+ *  cards per DESIGN.md › Entry cards. Plus the entry dialog and edit page.
+ *
+ *  Model: every entry is one interval [a, b) in absolute wall-clock minutes
+ *  — day index × 1440 + minute, in the entry's own zone (#1081) — and every
+ *  lane knows the minute it starts at (data-t0) and how long it is
+ *  (data-span). An entry is drawn as one card piece per lane it crosses. */
 
 import type { Database, Statement } from "bun:sqlite";
 import { addDays, durationSeconds, entryInvoiceMark, entryIsLocked, esc, fmtDur, schemeColor, utcWeekday, validYmd } from "../lib/format.ts";
@@ -9,10 +15,13 @@ import { workspaceEmpty } from "../lib/demo.ts"; /* #300: first-run hint */
 import { button, linkButton } from "../ui/button.ts";
 import { selectField, textField } from "../ui/field.ts";
 import { checkboxField } from "../ui/choice.ts";
-import { weekView, type WeekDay, type WeekEntry } from "../ui/week-view.ts";
 import { iconButton } from "../ui/icon-button.ts";
-import { visualizer, type VizDay, type VizEntry } from "../ui/visualizer.ts";
-import { calFirstRun, calHint, calLegend, weekClients, weekNav, weekSummary, zinvoiceNudge } from "./calendar-pane.ts";
+import { segmented } from "../ui/segmented.ts";
+import { entryCard, type EntryCardFlow } from "../ui/entry-card.ts";
+import { targetBar } from "../ui/target-bar.ts";
+import { icon } from "../lib/icons.ts";
+import { staticUrl } from "../lib/static-assets.ts";
+import { calFirstRun, weekClients, weekSummary, zinvoiceNudge } from "./calendar-pane.ts";
 import { trendDelta } from "../ui/trend-delta.ts";
 import type { Entry } from "../lib/types.ts";
 import { entryDay, entryZone, onWallDays, validTz, wallParts, widenedWindow, ymdOf } from "../lib/wall.ts";
@@ -25,11 +34,38 @@ export interface CalendarViewDeps {
   layout: (title: string, body: string, active?: "timer" | "calendar" | "manage" | "invoices", fixed?: boolean) => string;
   projectOptionRows: () => { id: number; name: string; client: string | null }[];
   weekTargetBar: (weekTotalSecs: number) => string;
-  calHourPx: number;
+  /** #908: the user's daily hours target, in seconds. */
+  dayTargetSecs: () => number;
+}
+
+/* Sun-up to sundown is the day; the rest is night. Fixed for now. */
+export const SUNUP = 6 * 60;
+export const SUNDOWN = 20 * 60;
+const DAY_SPAN = SUNDOWN - SUNUP;
+const NIGHT_SPAN = 1440 - DAY_SPAN;
+/** Day timeline scale: pixels per hour. */
+export const TL_HOUR_PX = 120;
+/** Largest chunk of days one request may ask for. */
+export const MAX_CHUNK_DAYS = 31;
+
+/** Days since 1970-01-01 for a YYYY-MM-DD (UTC calendar arithmetic). */
+export function dayIndex(ymd: string): number {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(2000, m! - 1, d!));
+  dt.setUTCFullYear(y!);
+  return Math.round(dt.getTime() / 86_400_000);
+}
+
+/** "9 AM", "12 PM", "9:30 PM" for a minute of the day. */
+export function clock12(min: number): string {
+  const m = ((min % 1440) + 1440) % 1440;
+  const h24 = Math.floor(m / 60), mm = m % 60;
+  const h = h24 % 12 === 0 ? 12 : h24 % 12;
+  return `${h}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h24 < 12 ? "AM" : "PM"}`;
 }
 
 export function createCalendarViews(deps: CalendarViewDeps) {
-  const { db, qOne, qRange, entrySelect: ENTRY_SELECT, layout, projectOptionRows, weekTargetBar, calHourPx } = deps;
+  const { db, qOne, qRange, entrySelect: ENTRY_SELECT, layout, projectOptionRows, weekTargetBar, dayTargetSecs } = deps;
 
   /* #1121: the project pickers' options as data — the same rows and
      "Name (Client)" labels the Timer panel's picker uses. */
@@ -59,7 +95,6 @@ export function createCalendarViews(deps: CalendarViewDeps) {
      week bounds — is done in the *client's* IANA zone, plumbed through as
      ?tz= on week requests. Without a valid tz we keep the legacy server-local
      behavior. */
-  const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   /** Wall-clock parts of an instant in the viewer's zone (framing only:
       today, the now line). Entries use their own zone (#1081). */
   const tzParts = (d: Date, tz: string | null) => wallParts(d, tz);
@@ -69,7 +104,6 @@ export function createCalendarViews(deps: CalendarViewDeps) {
     const [y, m, d] = dateStr.split("-").map(Number);
     return addDays(dateStr, -utcWeekday(y, m, d));
   }
-  const weekdayOf = (y: number, m: number, d: number) => WEEKDAYS[utcWeekday(y, m, d)];
   /** #1081: a week's entries — every entry whose own-zone wall day is in
       the week starting Sunday `sun` (legacy NULL-zone rows use the viewer's
       zone). Fetched over a widened instant window, cut exactly in code. */
@@ -152,39 +186,18 @@ export function createCalendarViews(deps: CalendarViewDeps) {
     return { tz, today, sun, rows, byDay, weekTotal, weekBillable, clientRows, uninvoiced, prevBillable, weekPhase };
   }
 
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const toHM = (mins: number) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
-  /** 12-hour wall-clock label ("9:02 AM") for agenda rows. */
-  function fmt12(mins: number): string {
-    const h24 = Math.floor(mins / 60);
-    const suffix = h24 >= 12 ? "PM" : "AM";
-    const h = h24 % 12 === 0 ? 12 : h24 % 12;
-    return `${h}:${String(mins % 60).padStart(2, "0")} ${suffix}`;
+  const WEEKDAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const MONTH_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  function dayName(ymd: string, todayYmd: string): string {
+    const [y, m, d] = ymd.split("-").map(Number);
+    const base = `${WEEKDAY_LONG[utcWeekday(y!, m!, d!)]}, ${MONTH_LONG[m! - 1]} ${d}`;
+    return ymd.slice(0, 4) === todayYmd.slice(0, 4) ? base : `${base}, ${y}`;
   }
-
-  /** One day's entries as positioned blocks, shared by both week
-      presentations: client-local start/end minutes, running entries
-      extended to now (never shorter than 15 minutes), sorted by start. */
-  function dayBlocks(day: string, data: CalWeekData): { e: Entry; a: number; b: number }[] {
-    /* #1081: an entry's minutes are its own wall clock. An entry that ends
-       on a later wall day runs to the bottom of its start day. */
-    const nowP = tzParts(new Date(), data.tz);
-    const nowMin = nowP.hh * 60 + nowP.mm;
-    return (data.byDay.get(day) ?? [])
-      .map((e) => {
-        const zone = entryZone(e, data.tz);
-        const sp = wallParts(e.start_time, zone);
-        const a = sp.hh * 60 + sp.mm;
-        let end = nowMin;
-        if (e.end_time) {
-          const ep = wallParts(e.end_time, zone);
-          end = ymdOf(ep) === day ? ep.hh * 60 + ep.mm : 1440;
-        }
-        const b = Math.max(end, a + 15);
-        return { e, a, b };
-      })
-      .sort((x, y) => x.a - y.a);
-  }
+  const pctOf = (v: number) => `${+(v * 100).toFixed(4)}%`;
+  /** A total for the stats: "0h" when nothing was tracked. */
+  const totalDur = (secs: number) => secs > 0 ? fmtDur(secs) : "0h";
 
   function entryTitle(e: Entry): string {
     return e.project_name
@@ -192,200 +205,261 @@ export function createCalendarViews(deps: CalendarViewDeps) {
       : (e.description || "No description");
   }
 
-  function dayTotalSecs(day: string, data: CalWeekData): number {
-    return (data.byDay.get(day) ?? []).reduce((s, e) => s + durationSeconds(e.start_time, e.end_time), 0);
+  /** An entry as one wall-clock interval in absolute minutes. A running
+      entry runs to now (in its own zone). */
+  interface Span { e: Entry; a: number; b: number; zone: string | null }
+  function spanOf(e: Entry, tz: string | null): Span {
+    const zone = entryZone(e, tz);
+    const sp = wallParts(e.start_time, zone);
+    const a = dayIndex(ymdOf(sp)) * 1440 + sp.hh * 60 + sp.mm;
+    const ep = wallParts(e.end_time ? e.end_time : new Date(), zone);
+    const b = Math.max(dayIndex(ymdOf(ep)) * 1440 + ep.hh * 60 + ep.mm, a + 1);
+    return { e, a, b, zone };
   }
 
-  /** The week's days as visualizer input — the wide time-grid presentation. */
-  function vizDays(wd: CalWeekData): VizDay[] {
-    const days: VizDay[] = [];
-    for (let i = 0; i < 7; i++) {
-      const day = addDays(wd.sun, i);
-      const [y, m, d] = day.split("-").map(Number);
-      const blocks = dayBlocks(day, wd);
-      const entries: VizEntry[] = blocks.map(({ e, a, b }) => {
-        const locked = entryIsLocked(e); /* #334: sent/paid time is a frozen record */
-        return {
-          id: String(e.id),
-          title: entryTitle(e),
-          desc: e.description || undefined,
-          projectId: e.project_id != null ? String(e.project_id) : undefined,
-          nonBillable: e.billable === 0, /* #1082 */
-          tz: validTz(e.tz) ?? undefined, /* #1081: drag/resize saves in the entry's own zone */
-          startMin: a,
-          endMin: b,
-          running: !e.end_time,
-          invoiced: !!entryInvoiceMark(e),
-          color: schemeColor(e.client_color) ?? undefined,
-          locked,
-          lockedLabel: locked ? (e.invoice_number || "1") : undefined,
-          /* Entries render full-width; an entry involved in an overlap
-             gets the layered shadow so it reads as elevated above the
-             entry beneath it. */
-          overlap: blocks.some((o) => o.e !== e && o.a < b && o.b > a),
-        };
-      });
-      const secs = dayTotalSecs(day, wd);
-      const total = secs > 0 ? fmtDur(secs) : "";
-      const count = entries.length;
-      const invoiced = entries.filter((e) => e.invoiced).length;
-      days.push({
-        date: day,
-        label: `${weekdayOf(y, m, d).slice(0, 1)} ${d}`,
-        total,
-        detail: `${weekdayOf(y, m, d)} ${MONTHS[m - 1]} ${d} · ${secs > 0 ? fmtDur(secs) : "0h"} tracked · ${count} ${count === 1 ? "entry" : "entries"}${invoiced ? ` · ${invoiced} invoiced` : ""}`,
-        isToday: day === wd.today,
-        entries,
-      });
+  /** Every entry touching the wall days [from, toExcl) plus the following
+      sun-up (the last night runs into it). Fetched over a widened instant
+      window — a day early, for entries that started the evening before. */
+  function spansIn(from: string, toExcl: string, tz: string | null): Span[] {
+    const [f, t] = widenedWindow(addDays(from, -1), addDays(toExcl, 1));
+    const rows = db.query(`${ENTRY_SELECT} WHERE e.start_time >= ? AND e.start_time < ? ORDER BY e.start_time`).all(f, t) as Entry[];
+    const lo = dayIndex(from) * 1440, hi = dayIndex(toExcl) * 1440 + SUNUP;
+    return rows.map((e) => spanOf(e, tz)).filter((s) => s.b > lo && s.a < hi);
+  }
+
+  /** One piece of an entry inside a lane [t0, t0 + span). */
+  function cardPiece(s: Span, t0: number, span: number, flow: EntryCardFlow): string {
+    const a = Math.max(s.a, t0), b = Math.min(s.b, t0 + span);
+    const e = s.e, running = !e.end_time;
+    const locked = entryIsLocked(e); /* #334: sent/paid time is a frozen record */
+    const range = `${clock12(s.a)} – ${running ? "now" : clock12(s.b)}`;
+    const attrs = [
+      `data-eid="${e.id}"`, `data-a="${s.a}"`, `data-b="${s.b}"`,
+      `data-desc="${esc(e.description)}"`, `data-project-id="${e.project_id ?? ""}"`,
+      `data-billable="${e.billable === 0 ? "0" : "1"}"`, `data-tz="${esc(validTz(e.tz) ?? "")}"`,
+      `data-locked="${locked ? esc(e.invoice_number || "1") : ""}"`,
+    ].join(" ");
+    return entryCard({
+      flow, title: entryTitle(e), meta: `${range} · ${fmtDur(durationSeconds(e.start_time, e.end_time))}`,
+      color: schemeColor(e.client_color) ?? null,
+      start: (a - t0) / span, size: (b - a) / span,
+      state: { invoiced: !!entryInvoiceMark(e), locked, nonBillable: e.billable === 0, running },
+      cutStart: s.a < t0, cutEnd: s.b > t0 + span,
+      label: `${entryTitle(e)}, ${range}`, attrs,
+    });
+  }
+
+  /** A lane: the minutes [t0, t0 + span) and the pieces of every entry in it. */
+  function lane(spans: Span[], t0: number, span: number, flow: EntryCardFlow, extra = ""): string {
+    const cards = spans.filter((s) => s.b > t0 && s.a < t0 + span).map((s) => cardPiece(s, t0, span, flow)).join("");
+    return `<div class="tl-lane${flow === "down" ? " is-down" : ""}${extra}" data-t0="${t0}" data-span="${span}" style="--hour:${pctOf(60 / span)}">${cards}</div>`;
+  }
+
+  /** Hour labels along a lane. */
+  function hours(base: number, span: number, every: number, flow: EntryCardFlow): string {
+    let out = "";
+    for (let t = 0; t < span; t += every) out += `<span class="tl-hour" style="${flow === "across" ? "left" : "top"}:${pctOf(t / span)}">${clock12(base + t)}</span>`;
+    return out;
+  }
+
+  /** A day's stats: what the header button shows and its popover holds. */
+  function dayStatsTpl(day: string, dayRows: Entry[], weekSecs: number, isToday: boolean, thisWeek: boolean): string {
+    let total = 0, billable = 0;
+    const byClient = new Map<string, { name: string; color: string | null; secs: number }>();
+    for (const e of dayRows) {
+      const secs = durationSeconds(e.start_time, e.end_time);
+      total += secs;
+      if (e.project_id != null && e.billable !== 0) billable += secs;
+      const key = e.client_name ?? "__none";
+      const cur = byClient.get(key) ?? { name: e.client_name ?? "No client", color: e.client_color, secs: 0 };
+      cur.secs += secs; byClient.set(key, cur);
     }
-    return days;
+    const target = dayTargetSecs();
+    const pct = target > 0 ? Math.min(100, (total / target) * 100) : 0;
+    const wkTarget = target * 5;
+    return `<template class="cal-stats-tpl" data-for="${day}" data-total="${esc(totalDur(total))}" data-pct="${pct.toFixed(1)}" data-target="${esc(fmtDur(target))}">` +
+      weekSummary({ total: totalDur(total), billable: totalDur(billable) }) +
+      `<div class="cal-stats-bars">` +
+      targetBar({ pct, label: `${isToday ? "Today" : "This day"} · ${totalDur(total)} / ${fmtDur(target)}`, ariaLabel: `Daily hours target, ${fmtDur(target)}`, over: total > target && target > 0 }) +
+      targetBar({ pct: wkTarget > 0 ? (weekSecs / wkTarget) * 100 : 0, label: `${thisWeek ? "This week" : "That week"} · ${totalDur(weekSecs)} / ${fmtDur(wkTarget)}`, ariaLabel: `Weekly hours target, ${fmtDur(wkTarget)}`, inline: true }) +
+      `</div>` +
+      weekClients([...byClient.values()].sort((x, y) => y.secs - x.secs).map((c) => ({ name: c.name, color: c.color ? schemeColor(c.color) : null, dur: fmtDur(c.secs) }))) +
+      `</template>`;
   }
 
-  /** The week's days as weekView input — the narrow agenda presentation.
-      Entry rows carry the same data-* attributes as the grid blocks, so
-      the edit dialog opens unchanged. */
-  function agendaDays(wd: CalWeekData): WeekDay[] {
-    const days: WeekDay[] = [];
-    for (let i = 0; i < 7; i++) {
-      const day = addDays(wd.sun, i);
-      const [y, m, d] = day.split("-").map(Number);
-      const wdName = weekdayOf(y, m, d);
-      const totalSecs = dayTotalSecs(day, wd);
-      const entries: WeekEntry[] = dayBlocks(day, wd).map(({ e, a, b }) => {
-        const running = !e.end_time;
-        const locked = entryIsLocked(e); /* #334: sent/paid time is a frozen record */
-        const mark = entryInvoiceMark(e);
-        const markA11y = mark ? `, ${mark.label} ${e.invoice_number || ""}` : "";
-        /* #479: the aria-label is a plain-text accessible name — no markup. */
-        const label = `${e.description || "No description"}, ${fmtDur(durationSeconds(e.start_time, e.end_time))}${markA11y}`;
-        return {
-          title: entryTitle(e),
-          meta: `${fmt12(a)} – ${running ? "now" : fmt12(b)}${e.billable === 0 ? " · Non-billable" : ""}`, /* #1082 */
-          duration: fmtDur(durationSeconds(e.start_time, e.end_time)),
-          running,
-          invoiced: !!mark,
-          dot: schemeColor(e.client_color) ?? undefined,
-          attrs: `data-entry-row data-id="${e.id}" data-desc="${esc(e.description)}" data-project-id="${e.project_id ?? ""}" data-billable="${e.billable === 0 ? "0" : "1"}" data-tz="${esc(validTz(e.tz) ?? "")}" data-date="${day}" data-start="${toHM(a)}" data-end="${running ? "" : toHM(Math.min(b, 1439))}" data-locked="${locked ? esc(e.invoice_number || "") : ""}" tabindex="0" role="button" aria-label="${esc(label)}"`,
-        };
-      });
-      days.push({
-        weekday: wdName.slice(0, 3),
-        dateLabel: `${MONTHS[m - 1]} ${d}`,
-        date: day,
-        total: totalSecs > 0 ? fmtDur(totalSecs) : "",
-        isToday: day === wd.today,
-        addHtml: iconButton({ icon: "add", label: `Log time ${wdName}`, tip: null, attrs: `data-ag-new="${day}"` }),
-        entries,
-      });
+  /** #1579: a chunk of the Day timeline — n days from `from`, each followed
+      by its (folded) night. GET /partial/cal/days. */
+  function calDays(fromRaw?: string, nRaw?: string | number, tzParam?: string): string | null {
+    const from = validYmd(fromRaw);
+    const n = Math.floor(Number(nRaw ?? 14));
+    if (!from || !Number.isFinite(n) || n < 1 || n > MAX_CHUNK_DAYS) return null;
+    const tz = validTz(tzParam);
+    const today = ymdOf(wallParts(new Date(), tz));
+    const toExcl = addDays(from, n);
+    const spans = spansIn(from, toExcl, tz);
+    /* stats bucket by each entry's own wall day (#1081); week totals need
+       the whole weeks around the chunk */
+    const wFrom = sundayOfYmd(from), wTo = addDays(sundayOfYmd(addDays(toExcl, -1)), 7);
+    const statRows = onWallDays(qRange.all(...widenedWindow(wFrom, wTo)) as Entry[], wFrom, wTo, tz);
+    const byDay = new Map<string, Entry[]>();
+    for (const e of statRows) { const k = entryDay(e, tz); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k)!.push(e); }
+    const weekSecs = (sun: string) => { let s = 0; for (let i = 0; i < 7; i++) for (const e of byDay.get(addDays(sun, i)) ?? []) s += durationSeconds(e.start_time, e.end_time); return s; };
+    const thisSun = sundayOfYmd(today);
+    let out = "";
+    for (let i = 0; i < n; i++) {
+      const day = addDays(from, i), d0 = dayIndex(day) * 1440, isToday = day === today;
+      const dayRows = byDay.get(day) ?? [];
+      const total = dayRows.reduce((s, e) => s + durationSeconds(e.start_time, e.end_time), 0);
+      out += `<section class="tl-day${isToday ? " is-today" : ""}" data-date="${day}" data-name="${esc(dayName(day, today))}" style="width:${(DAY_SPAN / 60) * TL_HOUR_PX}px">` +
+        `<header class="tl-day-head"><span class="tl-day-name">${isToday ? "Today · " : ""}${esc(dayName(day, today))}</span><span class="muted tiny">${total ? fmtDur(total) : ""}</span></header>` +
+        `<div class="tl-hours">${hours(SUNUP, DAY_SPAN, 60, "across")}</div>` +
+        lane(spans, d0 + SUNUP, DAY_SPAN, "across") +
+        dayStatsTpl(day, dayRows, weekSecs(sundayOfYmd(day)), isToday, sundayOfYmd(day) === thisSun) +
+        `</section>`;
+      /* the night after this day: sundown here to sun-up tomorrow */
+      const nt0 = d0 + SUNDOWN;
+      const nightSpans = spans.filter((s) => s.b > nt0 && s.a < nt0 + NIGHT_SPAN);
+      const dots = nightSpans.map((s) => `<i class="tl-dot" style="--entry:${esc(schemeColor(s.e.client_color) ?? "var(--color-text-tertiary)")}"></i>`).join("");
+      const range = `${clock12(SUNDOWN)} to ${clock12(SUNUP)}`;
+      out += `<div class="tl-night${nightSpans.length ? " has-items" : ""}" data-after="${day}">` +
+        `<button type="button" class="tl-night-toggle" aria-expanded="false" data-tip="Night · ${clock12(SUNDOWN)}–${clock12(SUNUP)}${nightSpans.length ? ` · ${nightSpans.length} logged` : ""}" aria-label="Open night, ${range}${nightSpans.length ? `, ${nightSpans.length} logged` : ""}">${icon("moon")}${dots ? `<span class="tl-dots">${dots}</span>` : ""}</button>` +
+        `<div class="tl-night-body" style="width:${(NIGHT_SPAN / 60) * TL_HOUR_PX}px">` +
+        `<button type="button" class="tl-night-fold" data-tip="Fold night" aria-label="Fold night, ${range}"><span class="tl-day-head"><span class="tl-day-name">${icon("moon")} Night</span><span class="muted tiny tl-fold-hint">Click to fold</span></span><span class="tl-hours">${hours(SUNDOWN, NIGHT_SPAN, 60, "across")}</span></button>` +
+        lane(spans, nt0, NIGHT_SPAN, "across") +
+        `</div></div>`;
     }
-    return days;
+    return out;
   }
 
-  /** #572: the supporting pane's inner HTML for one week. Rendered live in
-      the aside and once per carousel strip inside a <template>, so the pane
-      swaps instantly (no fetch) when a pan settles on a pre-rendered week. */
-  function paneInner(wd: CalWeekData, empty?: boolean): string {
+  /** The week's stats popover content (delta, Zinvoice nudge, target, clients, export). */
+  function weekStatsTpl(wd: CalWeekData): string {
     const { sun, today, weekTotal, weekBillable, clientRows, uninvoiced, prevBillable, weekPhase } = wd;
-    const prev = addDays(sun, -7), next = addDays(sun, 7);
     const isThisWeek = sun === sundayOfYmd(today);
-    const weekLabel = new Date(sun + "T12:00:00").toLocaleDateString([], { month: "short", day: "numeric" });
-    const navTitle = isThisWeek ? "This week" : `Week of ${weekLabel}`;
-    const weekHref = (w: string) => ({ href: `/calendar?week=${w}`, partial: `/partial/week?week=${w}` });
-    const showChipAmount = uninvoiced < weekBillable;
-    /* #592: the link invoices the VIEWED week, so "this week" is only true
-       on the current week; "this period" everywhere else. */
-    const nudge = (nav: boolean) => uninvoiced > 0 ? zinvoiceNudge({
+    const nudge = uninvoiced > 0 ? zinvoiceNudge({
       href: `/invoices/new?from=${sun}&to=${addDays(sun, 7)}`,
-      label: isThisWeek ? "Zinvoice this week" : "Zinvoice this period",
-      amount: showChipAmount ? `${fmtDur(uninvoiced)} not yet Zinvoiced` : undefined,
-      nav,
+      label: isThisWeek ? "Zinvoice this week" : "Zinvoice this period", /* #592 */
+      amount: uninvoiced < weekBillable ? `${fmtDur(uninvoiced)} not yet Zinvoiced` : undefined,
     }) : "";
     /* #524: no previous-week data → no delta and no dangling separator. */
     const deltaHtml = prevBillable <= 0 || weekPhase === "future" ? undefined : trendDelta({
       pct: Math.round(((weekBillable - prevBillable) / prevBillable) * 100),
-      vs: weekPhase === "current" ? "vs this time last week" : "vs prev week",
+      vs: weekPhase === "current" ? "vs this time last week" : "vs prev week", /* #1219 */
     });
-    /* The intermediate stacked layout (840–1279px) shows the nudge beside
-       the week arrows; CSS hides whichever copy doesn't apply. */
-    return weekNav({
-        title: navTitle,
-        today: isThisWeek ? undefined : { href: "/calendar", partial: "/partial/week" },
-        prev: weekHref(prev), next: weekHref(next),
-        extraHtml: nudge(true),
-      }) +
-      weekSummary({ total: fmtDur(weekTotal), billable: fmtDur(weekBillable), deltaHtml, nudgeHtml: nudge(false) }) +
-      weekTargetBar(weekTotal) +
-      weekClients(clientRows.map(c => ({ name: c.name, color: c.color ? schemeColor(c.color) : null, dur: fmtDur(c.secs) }))) +
-      calHint() +
-      ((empty ?? workspaceEmpty(db)) ? calFirstRun() : "");
+    const wkTarget = dayTargetSecs() * 5;
+    const pct = wkTarget > 0 ? Math.min(100, (weekTotal / wkTarget) * 100) : 0;
+    return `<template class="cal-stats-tpl" data-for-week="${sun}" data-total="${esc(totalDur(weekTotal))}" data-pct="${pct.toFixed(1)}" data-target="${esc(fmtDur(wkTarget))}">` +
+      weekSummary({ total: totalDur(weekTotal), billable: totalDur(weekBillable), deltaHtml, nudgeHtml: nudge }) +
+      `<div class="cal-stats-bars">${weekTargetBar(weekTotal)}</div>` +
+      weekClients(clientRows.map((c) => ({ name: c.name, color: c.color ? schemeColor(c.color) : null, dur: fmtDur(c.secs) }))) +
+      linkButton({ label: "Export week CSV", href: `/export/entries.csv?from=${sun}&to=${addDays(sun, 7)}`, size: "sm", download: true, className: "cal-stats-export" }) +
+      `</template>`;
   }
 
-  /** #572: a carousel strip's inner HTML for one week — the visualizer
-      grid, the narrow agenda, and the week's supporting pane in a
-      <template>. */
-  function stripInnerHtml(sun: string, tz: string | null, pre?: { wd?: CalWeekData; empty?: boolean }): string {
-    const wd = pre?.wd && pre.wd.sun === sun && pre.wd.tz === tz ? pre.wd : weekData(sun, tz);
-    const nowP = tzParts(new Date(), tz);
-    const nowMin = nowP.hh * 60 + nowP.mm;
-    return `
-      <div class="cal-scroll" data-enter="3">${visualizer({ days: vizDays(wd), startHour: 0, endHour: 24, hourPx: calHourPx, nowMin })}</div>
-      ${calLegend({ exportHref: `/export/entries.csv?from=${sun}&to=${addDays(sun, 7)}` })}
-      ${weekView({ agendaOnly: true, days: agendaDays(wd) })}
-      <template class="cal-pane-tpl">${paneInner(wd, pre?.empty)}</template>`;
-  }
-
-  /** #572: one carousel strip — a full week, tagged with its Sunday. */
-  function stripHtml(sun: string, tz: string | null, pre?: { wd?: CalWeekData; empty?: boolean }): string {
-    return `<div class="cal-strip" data-sun="${sun}">${stripInnerHtml(sun, tz, pre)}</div>`;
-  }
-
-  /** Inner HTML of the #week section (everything that changes when entries do).
-      Served full-page via weekGrid() and in-place via GET /partial/week (#65).
-      #572: a three-week carousel — previous, current, and next week strips
-      pre-rendered side by side. Chevron pans translate the track; the far
-      strip is recycled and repopulated in the background after each settle. */
-  function weekInner(weekStr?: string, tzParam?: string): string {
+  /** #1579: one week as vertical columns, midnight to midnight; 12 AM–sun-up
+      and sundown–12 AM fold into bands. GET /partial/cal/week. */
+  function calWeek(weekRaw?: string, tzParam?: string): string {
     const tz = validTz(tzParam);
-    /* "today" in the client's zone — the server may be on a different date. */
-    const today = ymdOf(tzParts(new Date(), tz));
-    const validWeek = validYmd(weekStr); /* #1501 */
-    const sun = validWeek ? sundayOfYmd(validWeek) : sundayOfYmd(today); /* #1505: snap to Sunday */
-    const wdPrev = weekData(addDays(sun, -7), tz);
-    const wd = weekData(sun, tz, wdPrev.rows);
-    const wdNext = weekData(addDays(sun, 7), tz, wd.rows);
-    const empty = workspaceEmpty(db);
-    const strips = [addDays(sun, -7), sun, addDays(sun, 7)].map((s) => stripHtml(s, tz, { wd: s === sun ? wd : s < sun ? wdPrev : wdNext, empty })).join("");
-    return `
-    <div class="cal-pane-layout">
-      <aside class="cal-supporting" data-enter="3" aria-label="Week summary">
-        ${paneInner(wd, empty)}
-      </aside>
-      <div class="cal-carousel">
-        <div class="cal-track">
-          ${strips}
+    const today = ymdOf(wallParts(new Date(), tz));
+    const valid = validYmd(weekRaw); /* #1501 */
+    const sun = valid ? sundayOfYmd(valid) : sundayOfYmd(today); /* #1505: snap to Sunday */
+    const wd = weekData(sun, tz);
+    const spans = spansIn(sun, addDays(sun, 7), tz);
+    const EARLY = SUNUP, LATE = 1440 - SUNDOWN;
+    const bandRange = (h: "early" | "late") => h === "early" ? `12 AM to ${clock12(SUNUP)}` : `${clock12(SUNDOWN)} to 12 AM`;
+    const axisBand = (h: "early" | "late") => {
+      const base = h === "early" ? 0 : SUNDOWN, span = h === "early" ? EARLY : LATE;
+      return `<div class="wk-band" data-half="${h}">` +
+        `<button type="button" class="wk-fold" data-week-night="${h}" data-tip="Open night · ${bandRange(h)}" aria-label="Open night, ${bandRange(h)}">${icon("moon")}</button>` +
+        `<button type="button" class="wk-axis-fold" data-week-night="${h}" data-tip="Fold night" aria-label="Fold night, ${bandRange(h)}">${hours(base, span, 60, "down")}</button></div>`;
+    };
+    const cols = Array.from({ length: 7 }, (_, i) => {
+      const day = addDays(sun, i), d0 = dayIndex(day) * 1440;
+      const [y, m, d] = day.split("-").map(Number);
+      const secs = (wd.byDay.get(day) ?? []).reduce((s, e) => s + durationSeconds(e.start_time, e.end_time), 0);
+      const band = (h: "early" | "late") => {
+        const t0 = d0 + (h === "early" ? 0 : SUNDOWN), span = h === "early" ? EARLY : LATE;
+        const inBand = spans.filter((s) => s.b > t0 && s.a < t0 + span);
+        const dots = inBand.map((s) => `<i class="tl-dot" style="--entry:${esc(schemeColor(s.e.client_color) ?? "var(--color-text-tertiary)")}"></i>`).join("");
+        return `<div class="wk-band" data-half="${h}">` +
+          `<button type="button" class="wk-fold" data-week-night="${h}" data-tip="Night · ${bandRange(h)}" aria-label="Open night, ${bandRange(h)}${inBand.length ? `, ${inBand.length} logged` : ""}">${dots}</button>` +
+          lane(spans, t0, span, "down") + `</div>`;
+      };
+      return `<div class="wk-col${day === today ? " is-today" : ""}" data-date="${day}">` +
+        `<button type="button" class="wk-label" data-open-day="${day}" aria-label="Open ${esc(dayName(day, today))}">` +
+        `<span class="wk-label-day">${WEEKDAY_SHORT[utcWeekday(y!, m!, d!)]} ${d}</span><span class="muted tiny">${secs ? fmtDur(secs) : "—"}</span></button>` +
+        band("early") + lane(spans, d0 + SUNUP, DAY_SPAN, "down", " wk-day") + band("late") + `</div>`;
+    }).join("");
+    const [, sm, sd] = sun.split("-").map(Number);
+    const sat = addDays(sun, 6); const [, em, ed] = sat.split("-").map(Number);
+    const title = sun === sundayOfYmd(today) ? "This week" : `Week of ${MONTH_SHORT[sm! - 1]} ${sd}`;
+    return `<div class="wk" data-week="${sun}" data-title="${esc(title)}" data-sub="${MONTH_LONG[sm! - 1]} ${sd} – ${MONTH_LONG[em! - 1]} ${ed}">` +
+      weekStatsTpl(wd) +
+      `<div class="wkv"><div class="wkv-axis"><div class="wkv-axis-head"></div>${axisBand("early")}<div class="wkv-axis-day">${hours(SUNUP, DAY_SPAN, 60, "down")}</div>${axisBand("late")}</div>${cols}</div>` +
+      `</div>`;
+  }
+
+  /** The Key: what each card treatment means (DESIGN.md › Entry cards). */
+  function calKey(): string {
+    const rows: [string, Parameters<typeof entryCard>[0]["state"], boolean, string][] = [
+      ["Billable", {}, false, "Tinted fill: billable time, not yet Zinvoiced."],
+      ["Zinvoiced", { invoiced: true, locked: true }, false, "Faded: on a Zinvoice. Sent or paid time is locked."],
+      ["Non-billable", { nonBillable: true }, false, "Hollow: counted, never Zinvoiced."],
+      ["Running", { running: true }, false, "Moving sheen: the Zimer is running now."],
+      ["Continues", {}, true, "Dashed edge: carries on past sundown or sun-up."],
+      ["New", { draft: true }, false, "Dashed orange: being drawn, not saved yet."],
+    ];
+    return `<div class="cal-key-title">What the cards mean</div>` +
+      `<div class="cal-key-row"><span class="cal-key-hues" aria-hidden="true"><i style="background:#fb923c"></i><i style="background:#a78bfa"></i><i style="background:#60a5fa"></i><i style="background:#34d399"></i></span><span><b>Color</b> is the client — never a status.</span></div>` +
+      rows.map(([name, state, cut, text]) => `<div class="cal-key-row"><div class="cal-key-sample">${entryCard({
+        flow: "down", start: 0, size: 1, title: name, meta: "", color: state?.draft ? null : "#60a5fa", state, cutEnd: cut, label: name, attrs: `tabindex="-1" aria-hidden="true"`,
+      })}</div><span>${text}</span></div>`).join("");
+  }
+
+  /** #1579: the calendar page. Views load through /partial/cal/* with the
+      browser's zone (#256), so the first paint is already in local time. */
+  function calendarPage(q: { view?: string; day?: string; week?: string } = {}): string {
+    const view = q.view === "week" ? "week" : "day";
+    const day = validYmd(q.day) ?? "", week = validYmd(q.week) ?? "";
+    const views = segmented({ label: "Calendar view", selected: view, attrs: "data-cal-view", items: [
+      { id: "day", label: "Day", href: "/calendar" }, { id: "week", label: "Week", href: "/calendar?view=week" },
+    ] });
+    const body = `
+    <div class="cal" data-cal data-view="${view}" data-day="${day}" data-week="${week}" data-hour-px="${TL_HOUR_PX}" data-sunup="${SUNUP}" data-sundown="${SUNDOWN}">
+      <div class="cal-top" data-enter="2">
+        <div class="cal-heading">
+          <div><h1 class="ui-page-title" id="cal-title">Calendar</h1><div class="muted tiny" id="cal-sub"></div></div>
+          <div class="cal-pop-anchor">
+            <button type="button" class="cal-stats-btn" id="cal-stats-btn" aria-expanded="false" aria-controls="cal-stats-pop" aria-label="Show stats">
+              <span class="cal-stats-total" id="cal-stats-total">—</span>
+              <span class="cal-stats-meter" aria-hidden="true"><i id="cal-stats-fill"></i></span>
+              <span class="cal-stats-target" id="cal-stats-target"></span>
+              <span class="cal-stats-caret" aria-hidden="true">${icon("chevron_right")}</span>
+            </button>
+            <div class="cal-pop cal-stats-pop" id="cal-stats-pop" role="dialog" aria-label="Stats" hidden></div>
+          </div>
+        </div>
+        <div class="cal-controls">
+          <div class="cal-pop-anchor">
+            ${button({ label: "Key", variant: "ghost", id: "cal-key-btn", attrs: `aria-expanded="false" aria-controls="cal-key-pop"` })}
+            <div class="cal-pop cal-key-pop" id="cal-key-pop" role="dialog" aria-label="What the cards mean" hidden>${calKey()}</div>
+          </div>
+          ${views}
+          <a class="ui-btn ui-btn-ghost" href="${view === "week" ? "/calendar?view=week" : "/calendar"}" data-cal-nav="today">Today</a>
+          ${iconButton({ icon: "chevron_left", label: "Previous", attrs: `data-cal-nav="prev"` })}
+          ${iconButton({ icon: "chevron_right", label: "Next", className: "tip-right", attrs: `data-cal-nav="next"` })}
         </div>
       </div>
+      ${workspaceEmpty(db) ? calFirstRun() : ""}
+      <section class="cal-panel" data-panel="day"${view === "day" ? "" : " hidden"}>
+        <div class="tl" tabindex="0" aria-label="Timeline of days"><div class="tl-track"></div></div>
+      </section>
+      <section class="cal-panel" data-panel="week"${view === "week" ? "" : " hidden"}><div class="wk-host"></div></section>
     </div>
-    `;
+    ${calDialog()}
+    <script src="${staticUrl("calendar.js")}" defer></script>`;
+    return layout("Calendar", body, "calendar", true);
   }
 
-  /** #572: a single strip's inner HTML — GET /partial/week?week=&strip=1, the
-      background fill when a pan recycles the far strip. */
-  function weekStrip(weekStr?: string, tzParam?: string): string {
-    const tz = validTz(tzParam);
-    const today = ymdOf(tzParts(new Date(), tz));
-    const validWeek = validYmd(weekStr); /* #1501 */
-    const sun = validWeek ? sundayOfYmd(validWeek) : sundayOfYmd(today); /* #1505: snap to Sunday */
-    return stripInnerHtml(sun, tz);
-  }
-
-  /** Full calendar week section: the #week wrapper plus the persistent entry
-      dialog and calendar script. The dialog and script live outside #week so an
-      in-place week refresh (#65) never destroys dialog bindings or duplicates
-      listeners.
-      #256: the grid loads via htmx (tz is appended by calScript's
-      htmx:configRequest) so the first paint is already in the client's zone —
-      a server-rendered grid would flash server-timezone positions. */
   /** The persistent entry dialog — lives outside #week so an in-place week
       refresh (#65) never destroys its bindings. Rendered once in the page
       skeleton; the carousel strips never include it. */
@@ -416,733 +490,6 @@ export function createCalendarViews(deps: CalendarViewDeps) {
           </div>
         </div>
       </div>`;
-  }
-
-  function weekGrid(weekStr?: string): string {
-    const validWeek = validYmd(weekStr); /* #1501 */
-    const q = validWeek ? `?week=${sundayOfYmd(validWeek)}` : ""; /* #1505: snap to Sunday */
-    /* #322: the skeleton mirrors the carousel pane layout (summary aside
-       with the week-nav skeleton at its top) so the htmx swap lands
-       without a layout flash. */
-    const skelStrip = `<div class="cal-strip"><div class="cal-scroll" style="padding:4px"><div class="skel" style="height:100%"></div></div></div>`;
-    return `<div id="week" hx-get="/partial/week${q}" hx-trigger="load" hx-swap="innerHTML">
-      <div class="cal-pane-layout" style="--i:3">
-        <aside class="cal-supporting">
-          <div class="week-nav">
-            <div class="skel cal-skel-nav-title"></div>
-            <div class="skel cal-skel-nav-actions"></div>
-          </div>
-          <div class="skel cal-skel-summary"></div>
-        </aside>
-        <div class="cal-carousel">
-          <div class="cal-track">
-            ${skelStrip}
-            ${skelStrip}
-            ${skelStrip}
-          </div>
-        </div>
-      </div>
-    </div>
-    ${calDialog()}
-    <script>${calScript()}</script>
-  `;
-  }
-
-  /** Inline script: drag-to-create, click-to-edit, now-line ticking. No htmx needed. */
-  function calScript(): string {
-    return `(function(){
-    var HOUR=${calHourPx}, START=0;
-    /* The visualizer root carries the same geometry in its dataset; prefer
-       it when a grid is already in the DOM, fall back to the injected
-       constants. All strips share one geometry. */
-    (function(){
-      var v=document.querySelector('.ui-viz');
-      if(v){ HOUR=parseFloat(v.getAttribute('data-hour-px'))||HOUR;
-        START=parseFloat(v.getAttribute('data-start-min'))||0; }
-    })();
-    function hourOf(el){ var v=el&&el.closest?el.closest('.ui-viz'):null;
-      var h=v?parseFloat(v.getAttribute('data-hour-px')):NaN; return isNaN(h)?HOUR:h; }
-    function startOf(el){ var v=el&&el.closest?el.closest('.ui-viz'):null;
-      var s=v?parseFloat(v.getAttribute('data-start-min')):NaN; return isNaN(s)?START:s; }
-    function endOf(el){ var v=el&&el.closest?el.closest('.ui-viz'):null;
-      var s=v?parseFloat(v.getAttribute('data-end-min')):NaN; return isNaN(s)?1440:s; }
-    /* #256: the client's IANA zone. Appended to every /partial/week request
-       (htmx:configRequest covers nav links; refreshWeek appends it to fetch),
-       and as a ±HH:MM suffix on posted datetimes so the server stores the
-       right instant instead of parsing wall-clock time in its own zone. */
-    var TZ=""; try{ TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||""; }catch(e){}
-    function tzSuffix(){var o=-new Date().getTimezoneOffset();var s=o<0?"-":"+",a=Math.abs(o);
-      return s+String(Math.floor(a/60)).padStart(2,"0")+":"+String(a%60).padStart(2,"0");}
-    /* #1081: send wall times as typed plus the zone they're in — the entry's
-       own zone when editing, the browser's for new time — and the server
-       resolves the instant (DST-correct for any date). Without a zone, fall
-       back to today's offset. */
-    function setTimes(fd,date,start,end,zone){
-      if(zone){ fd.set('start_time',date+'T'+start); fd.set('end_time',date+'T'+end); fd.set('entry_tz',zone); }
-      else{ fd.set('start_time',date+'T'+start+tzSuffix()); fd.set('end_time',date+'T'+end+tzSuffix()); }
-    }
-    document.body.addEventListener("htmx:configRequest",function(e){
-      if(e.detail&&e.detail.path&&e.detail.path.indexOf("/partial/week")===0&&TZ)
-        e.detail.parameters.tz=TZ;});
-    /* #572: week carousel state. Three pre-rendered week strips sit side by
-       side in .cal-track (translateX(-100%) at rest); chevron pans translate
-       ±100% on a pure transform. stripWeeks tracks each strip's Sunday in
-       DOM order. */
-    var trackEl=null, stripWeeks=[], panning=false;
-    var panReduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function trackStrips(){ return trackEl?Array.prototype.slice.call(trackEl.children):[]; }
-    function initCarousel(){
-      trackEl=document.querySelector('#week .cal-track');
-      stripWeeks=trackStrips().map(function(s){return s.getAttribute('data-sun');});
-      panning=false;
-      if(trackEl){ trackEl.classList.add('no-anim');
-        trackEl.style.transform='translateX(-100%)';
-        void trackEl.offsetWidth; trackEl.classList.remove('no-anim'); }
-    }
-    function ymdUTC(d){var p=function(x){return String(x).padStart(2,"0");};
-      return String(d.getUTCFullYear()).padStart(4,"0")+"-"+p(d.getUTCMonth()+1)+"-"+p(d.getUTCDate());}
-    function shiftYmd(ymd,n){var p=ymd.split("-");
-      var dt=new Date(Date.UTC(2000,+p[1]-1,+p[2])); dt.setUTCFullYear(+p[0]);
-      return ymdUTC(new Date(dt.getTime()+n*864e5));}
-    function stripUrl(sun){
-      var u='/partial/week?week='+encodeURIComponent(sun)+'&strip=1';
-      return u+(TZ?'&tz='+encodeURIComponent(TZ):'');
-    }
-
-    var scrim=document.getElementById('cal-scrim');
-    var dialog=scrim.querySelector('.cal-dialog');
-    /* Dialog motion: .open drives scrim fade + dialog scale/fade.
-       Generation counter keeps rapid open/close/open sequences sane. */
-    var scrimGen=0;
-    function showScrim(){
-      scrimGen++;
-      scrim.hidden=false;
-      void scrim.offsetWidth; /* commit unhide so the transition runs */
-      scrim.classList.add('open');
-    }
-    function hideScrim(){
-      var gen=++scrimGen;
-      scrim.classList.remove('open');
-      var done=false;
-      var finish=function(){ if(done||gen!==scrimGen) return; done=true; scrim.hidden=true; };
-      var onEnd=function(e){
-        if(e.target===dialog&&e.propertyName==='transform'){
-          dialog.removeEventListener('transitionend',onEnd); finish();
-        }
-      };
-      dialog.addEventListener('transitionend',onEnd);
-      setTimeout(finish,400);
-    }
-    var title=document.getElementById('cal-dialog-title');
-    var dateLine=document.getElementById('cal-dialog-date');
-    var desc=document.getElementById('cal-desc');
-    var project=document.getElementById('cal-project');
-    var billable=document.getElementById('cal-billable'); /* #1082 */
-    var startI=document.getElementById('cal-start');
-    var endI=document.getElementById('cal-end');
-    var dur=document.getElementById('cal-dur');
-    var err=document.getElementById('cal-error');
-    var lockNote=document.getElementById('cal-locked');
-    var delBtn=document.getElementById('cal-delete');
-    var saveBtn=document.getElementById('cal-save');
-    var mode='create', editId=null, dayStr='', opener=null;
-    var saving=false; /* #930: one in-flight save at a time — double-tap on
-      Save used to multi-submit and create duplicate entries. */
-    /* grid owns the scroll: land near the current time when today is in view */
-    var scroller=document.querySelector('.cal-scroll'), nowEl=document.querySelector('[data-now]');
-    if(scroller&&nowEl){var r=nowEl.getBoundingClientRect(),s=scroller.getBoundingClientRect();
-      scroller.scrollTop=Math.max(0,r.top-s.top+scroller.scrollTop-scroller.clientHeight*0.35);}
-    function toMin(t){var p=t.split(':');return (+p[0])*60+(+p[1]);}
-    function toHM(m){m=((m%1440)+1440)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
-    function fmtD(mins){if(mins<=0)return '';var h=Math.floor(mins/60),m=mins%60;if(h)return m?h+'h '+String(m).padStart(2,'0')+'m':h+'h';return m+'m';}
-    function fmt12(mins){var h24=Math.floor(mins/60),m=mins%60,s=h24>=12?'PM':'AM',
-      h=h24%12===0?12:h24%12;return h+':'+String(m).padStart(2,'0')+' '+s;}
-    function fmtCompact(mins,withMer){var h24=Math.floor(mins/60),m=mins%60,
-      h=h24%12===0?12:h24%12;return h+(m?':'+String(m).padStart(2,'0'):'')+(withMer?(h24>=12?' PM':' AM'):'');}
-    function fmtRangeC(a,b){var same=Math.floor(a/720)===Math.floor(b/720);
-      return fmtCompact(a,!same)+'\u2013'+fmtCompact(b,true);}
-    function updDur(){var s=toMin(startI.value||'00:00'),e=toMin(endI.value||'00:00');
-      dur.textContent=e>s?fmtD(e-s):'';}
-    startI.addEventListener('input',updDur); endI.addEventListener('input',updDur);
-    function openCreate(date,a,b){
-      mode='create'; editId=null; dayStr=date; opener=null; /* drag — no keyboard trigger */
-      saving=false; saveBtn.disabled=false; /* #930 */
-      title.textContent='New entry'; delBtn.hidden=true; err.hidden=true;
-      var d=new Date(date+'T12:00:00');
-      dateLine.textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
-      desc.value=''; project.value=''; billable.checked=true; /* #1082: new time is billable */
-      startI.value=toHM(a); endI.value=toHM(b); updDur();
-      lockNote.hidden=true; /* #334: the dialog is reused — clear locked state */
-      desc.disabled=false; project.disabled=false; billable.disabled=false; startI.disabled=false; endI.disabled=false;
-      saveBtn.hidden=false;
-      showScrim(); desc.focus();
-    }
-    function openEdit(el){
-      mode='edit'; editId=el.dataset.id; dayStr=el.dataset.date; opener=el;
-      saving=false; saveBtn.disabled=false; /* #930 */
-      var locked=el.dataset.locked||''; /* #334: sent/paid time opens read-only */
-      var running=el.classList.contains('is-running'); /* #462: the timer card owns
-        the running entry — deleting it here orphaned the card. */
-      title.textContent=locked?'Entry (Zinvoiced)':'Edit entry';
-      delBtn.hidden=!!locked||running; err.hidden=true;
-      var d=new Date(dayStr+'T12:00:00');
-      dateLine.textContent=d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'});
-      desc.value=el.dataset.desc||''; project.value=el.dataset.projectId||'';
-      billable.checked=el.dataset.billable!=='0'; /* #1082 */
-      startI.value=el.dataset.start||'09:00'; endI.value=el.dataset.end||toHM(toMin(startI.value)+60); updDur();
-      if(locked){
-        lockNote.textContent='Zinvoiced on '+locked+' — this time can\u2019t be edited.';
-        lockNote.hidden=false;
-        desc.disabled=true; project.disabled=true; billable.disabled=true; startI.disabled=true; endI.disabled=true;
-        saveBtn.hidden=true;
-      }else{
-        lockNote.hidden=true;
-        desc.disabled=false; project.disabled=false; billable.disabled=false; startI.disabled=false; endI.disabled=false;
-        saveBtn.hidden=false;
-      }
-      showScrim(); if(!locked) desc.focus();
-    }
-    /* #513: hand focus back to the entry that opened the dialog — keyboard
-       users strand on a hidden Cancel button otherwise. Save/delete
-       re-render the grid right after close, so the contains guard makes it
-       a no-op when the entry is gone. */
-    function close(){ hideScrim(); if(opener&&document.contains(opener)) opener.focus(); opener=null; }
-    document.getElementById('cal-cancel').addEventListener('click',close);
-    document.getElementById('cal-close').addEventListener('click',close);
-    scrim.addEventListener('click',function(e){ if(e.target===scrim) close(); });
-    /* #456: keep Tab cycling inside the modal entry dialog — it's
-       aria-modal="true", so focus must not wander behind the scrim. The
-       scrim's only child is the dialog itself. */
-    /* #572: the narrow week agenda has no hour lanes — each day gets a +
-       button that opens the create dialog for that day (9–10 AM default). */
-    document.addEventListener('click',function(e){
-      var b=e.target&&e.target.closest?e.target.closest('[data-ag-new]'):null;
-      if(!b) return;
-      openCreate(b.getAttribute('data-ag-new'),540,600);
-    });
-    document.addEventListener('keydown',function(e){
-      if(e.key==='Escape'&&!scrim.hidden) close();
-      else if(e.key==='Tab'&&!scrim.hidden&&window.tkTrapTab) window.tkTrapTab(scrim,e);
-      /* #530: entry blocks/rows are tabindex="0" role="button" — Enter/Space
-         must activate them like real buttons. openEdit sets the focus-return
-         opener, and preventDefault stops Space from scrolling the page. */
-      else if(e.key==='Enter'||e.key===' '){
-        var card=e.target&&e.target.closest?e.target.closest('.ui-viz-block,[data-entry-row]'):null;
-        if(card){ e.preventDefault(); openEdit(card); }
-      }
-      /* Arrow keys move an unlocked, finished block in 15-minute steps
-         (Shift resizes its end); paint is live, the save lands on keyup. */
-      else if(e.key.indexOf('Arrow')===0){
-        var block=e.target&&e.target.closest?e.target.closest('.ui-viz-block'):null;
-        if(!block||block.dataset.locked||block.classList.contains('is-running')) return;
-        var s=toMin(block.dataset.start||'00:00'),en=toMin(block.dataset.end||'00:00'),used=true;
-        var S=startOf(block),E=endOf(block);
-        if(e.key==='ArrowDown'&&e.shiftKey) en=Math.min(Math.max(en+15,s+15),E);
-        else if(e.key==='ArrowUp'&&e.shiftKey) en=Math.min(Math.max(en-15,s+15),E);
-        else if(e.key==='ArrowDown'){ var d=Math.min(s+15,E-(en-s)); en+=d-s; s=d; }
-        else if(e.key==='ArrowUp'){ var u=Math.max(s-15,S); en+=u-s; s=u; }
-        else used=false;
-        if(used){ e.preventDefault(); paint(block,s,en); }
-      }
-    });
-    /* Keyboard edits persist on keyup when the focused block's times moved
-       since focus landed (originals tracked on focusin). */
-    var kbBlock=null,kbStart='',kbEnd='';
-    document.addEventListener('focusin',function(e){
-      var b=e.target&&e.target.closest?e.target.closest('.ui-viz-block'):null;
-      kbBlock=b; if(b){ kbStart=b.dataset.start; kbEnd=b.dataset.end; }
-    });
-    document.addEventListener('keyup',function(e){
-      if(!kbBlock||e.target!==kbBlock) return;
-      if(kbBlock.dataset.start!==kbStart||kbBlock.dataset.end!==kbEnd){
-        kbStart=kbBlock.dataset.start; kbEnd=kbBlock.dataset.end;
-        persistBlock(kbBlock,true);
-      }
-    });
-    function fail(msg){ err.textContent=msg; err.hidden=false; }
-    /* In-place week refresh (#65): re-render the #week section without a full
-       page reload. Load-entrance animations are suppressed for the swap
-       (no-enter), the grid scroll position is preserved, and the new/updated
-       entry gets a one-time highlight. */
-    /* Week-nav buttons (#77) swap #week via HTMX: suppress the load-entrance
-       animations for the swap, same as refreshWeek above. Unlike refreshWeek,
-       grid scroll is intentionally NOT preserved — a fresh week centers the
-       now-line when today is visible (#215), else starts at the top. */
-    document.body.addEventListener('htmx:beforeSwap',function(e){
-      if(e.detail && e.detail.target && e.detail.target.id==='week')
-        document.getElementById('week').classList.add('no-enter');
-    });
-    /* In-place week refresh (#65): re-render the whole carousel window
-       (three strips + pane) without a full page reload. Load-entrance
-       animations are suppressed for the swap (no-enter); the visible strip
-       keeps its scroll position, and the new/updated entry gets a one-time
-       highlight. */
-    function refreshWeek(highlightId,refocus){
-      var weekEl=document.getElementById('week');
-      var mid=trackStrips()[1];
-      var sc=mid&&mid.querySelector('.cal-scroll');
-      var st=sc?sc.scrollTop:0;
-      var sun=stripWeeks[1]||'';
-      var u='/partial/week?week='+encodeURIComponent(sun)+(TZ?'&tz='+encodeURIComponent(TZ):'');
-      fetch(u).then(function(r){ if(!r.ok) throw new Error('refresh failed'); return r.text(); })
-      .then(function(html){
-        weekEl.classList.add('no-enter');
-        weekEl.innerHTML=html;
-        initCarousel();
-        var mid2=trackStrips()[1];
-        var sc2=mid2&&mid2.querySelector('.cal-scroll');
-        if(sc2) sc2.scrollTop=st;
-        if(highlightId){
-          var el=weekEl.querySelector('.ui-viz-block[data-id="'+highlightId+'"]');
-          if(el){ el.classList.add('cal-flash');
-            /* Keyboard saves replace the focused block — hand focus back
-               to its re-rendered twin so arrow-key editing can continue. */
-            if(refocus) el.focus(); }
-        }
-        placeNow();
-      }).catch(function(){ location.reload(); /* last resort: never leave stale data */ });
-    }
-    /* #572: chevron week navigation pans the pre-rendered carousel — no
-       fetch on the critical path. On settle the far strip is recycled to the
-       other end and its new week populates in the background; the supporting
-       pane swaps instantly from the incoming strip's <template>.
-       Capture-phase click interception beats htmx to the link; the href
-       stays as the no-JS fallback. During a pan, further nav clicks are
-       consumed. */
-    document.addEventListener('click',function(e){
-      var a=e.target&&e.target.closest?e.target.closest('a[data-slide]'):null;
-      if(!a) return;
-      if(panning){ e.preventDefault(); e.stopPropagation(); return; }
-      if(!trackEl||stripWeeks.length!==3) return; /* foreign content — let htmx handle it */
-      e.preventDefault(); e.stopPropagation();
-      pan(a.getAttribute('data-slide')==='prev'?-1:1);
-    },true);
-    function pan(dir){
-      panning=true;
-      trackEl.classList.add('is-panning'); /* #1219: phones collapse neighbour strips at rest */
-      if(panReduce){ settlePan(dir); return; }
-      trackEl.style.transform=dir>0?'translateX(-200%)':'translateX(0)';
-      var done=false;
-      function onEnd(){ if(done) return; done=true; settlePan(dir); }
-      trackEl.addEventListener('transitionend',onEnd,{once:true});
-      setTimeout(onEnd,450); /* transitionend can be swallowed (tab hidden) */
-    }
-    function settlePan(dir){
-      var strips=trackStrips();
-      var newWeeks=dir>0
-        ? [stripWeeks[1],stripWeeks[2],shiftYmd(stripWeeks[2],7)]
-        : [shiftYmd(stripWeeks[0],-7),stripWeeks[0],stripWeeks[1]];
-      var recycle=dir>0?strips[0]:strips[2];
-      if(dir>0) trackEl.appendChild(recycle);
-      else trackEl.insertBefore(recycle,trackEl.firstChild);
-      stripWeeks=newWeeks;
-      var farSun=dir>0?newWeeks[2]:newWeeks[0];
-      recycle.setAttribute('data-sun',farSun);
-      /* Reset to the resting position without animating. */
-      trackEl.classList.add('no-anim');
-      trackEl.style.transform='translateX(-100%)';
-      void trackEl.offsetWidth;
-      trackEl.classList.remove('no-anim');
-      trackEl.classList.remove('is-panning');
-      /* The pane is week-scoped: swap it instantly from the incoming
-         (middle) strip's pre-rendered template. */
-      var mid=trackStrips()[1];
-      var tpl=mid.querySelector('.cal-pane-tpl');
-      var aside=document.querySelector('#week .cal-supporting');
-      if(tpl&&aside) aside.innerHTML=tpl.innerHTML;
-      try{ history.pushState(null,'','/calendar?week='+newWeeks[1]); }catch(e){}
-      panning=false;
-      placeNow();
-      initStripScroll(mid);
-      populateStrip(recycle,farSun);
-    }
-    /* Fill a recycled strip with its new week in the background. A generation
-       guard drops the response if the strip was recycled again meanwhile. */
-    function populateStrip(strip,sun){
-      strip.classList.add('no-enter');
-      fetch(stripUrl(sun)).then(function(r){ if(!r.ok) throw 0; return r.text(); })
-      .then(function(html){
-        if(strip.getAttribute('data-sun')!==sun) return;
-        strip.innerHTML=html;
-        placeNow(); initStripScroll(strip);
-      }).catch(function(){ /* keep the stale strip; the next pan recycles it again */ });
-    }
-
-    document.getElementById('cal-save').addEventListener('click',function(){
-      if(saving) return; /* #930: swallow repeat taps while a save is in flight */
-      var s=toMin(startI.value),e=toMin(endI.value);
-      if(!(e>s)) return fail('End time must be after start time.');
-      saving=true; saveBtn.disabled=true; /* #930: block further submits */
-      var fd=new URLSearchParams();
-      fd.set('description',desc.value);
-      fd.set('project_id',project.value);
-      fd.set('billable',billable.checked?'1':'0'); /* #1082 */
-      setTimes(fd,dayStr,startI.value,endI.value,(mode==='edit'&&opener&&opener.dataset.tz)||TZ);
-      var url=mode==='create'?'/entries':'/entries/'+editId;
-      var hid=mode==='edit'?editId:null;
-      fetch(url,{method:'POST',body:fd}).then(function(r){
-        if(!r.ok) throw new Error('save failed');
-        return r.json().catch(function(){ return {}; });
-      }).then(function(data){
-        if(mode==='create'&&data&&data.id) hid=data.id;
-        close();
-        refreshWeek(hid);
-      }).catch(function(ex){ saving=false; saveBtn.disabled=false; fail(ex.message); });
-    });
-    delBtn.addEventListener('click',function(){
-      /* #464: native confirm() replaced by the shared confirm dialog. */
-      window.tkConfirm('Delete this entry? This cannot be undone.', 'Delete entry').then(function(ok){
-        if(!ok) return;
-        fetch('/entries/'+editId,{method:'DELETE'}).then(function(r){
-          if(r.status===404){ close(); refreshWeek(null); return; } /* #1478: already gone — the delete's end state */
-          if(!r.ok) throw new Error('delete failed'); /* #334: locked entries 403 */
-          close(); refreshWeek(null);
-        }).catch(function(ex){ fail(ex.message); });
-      });
-    });
-    /* Pointer interactions on the visualizer grid, delegated on document
-       so they survive in-place #week refreshes: resize handles drag an
-       edge, blocks drag to move (a plain tap opens the editor), empty
-       column space drags to create. */
-    function minsRaw(ev,col){
-      var r=col.getBoundingClientRect();
-      return startOf(col)+(ev.clientY-r.top)/hourOf(col)*60;
-    }
-    function minsAt(ev,col){
-      var S=startOf(col);
-      var m=S+Math.round((minsRaw(ev,col)-S)/15)*15;
-      return Math.max(0,Math.min(1439,m));
-    }
-    function paintGeo(el,a,b){
-      var H=hourOf(el),S=startOf(el);
-      var h=Math.max((b-a)/60*H-4,22);
-      /* Same bottom clamp as the component: a floored short block near the
-         window's end shifts up instead of painting past the column. */
-      el.style.top=Math.min((a-S)/60*H+2,(endOf(el)-S)/60*H-h)+'px';
-      el.style.height=h+'px';
-    }
-    function paint(block,a,b){
-      paintGeo(block,a,b);
-      block.dataset.start=toHM(a); block.dataset.end=toHM(b);
-      var meta=block.querySelector('.ui-viz-block-meta');
-      if(meta){ meta.textContent=block.classList.contains('is-running')
-        ? fmt12(a)+' \u2013 now' : fmtRangeC(a,b);
-        meta.style.display=parseFloat(block.style.height)>=40?'':'none'; }
-      block.classList.toggle('is-tall',(b-a)>=60&&parseFloat(block.style.height)>=64);
-      var col=block.closest('.ui-viz-col'), viz=block.closest('.ui-viz');
-      if(!col||!viz) return;
-      var cols=Array.prototype.slice.call(viz.querySelectorAll('.ui-viz-col'));
-      var totalEl=viz.querySelectorAll('[data-day-total]')[cols.indexOf(col)];
-      if(!totalEl) return;
-      var sum=0, blocks=col.querySelectorAll('.ui-viz-block');
-      for(var i=0;i<blocks.length;i++)
-        sum+=toMin(blocks[i].dataset.end||'00:00')-toMin(blocks[i].dataset.start||'00:00');
-      totalEl.textContent=fmtD(sum);
-    }
-    /* Move/resize persistence — the same POST shape the dialog save uses;
-       the week re-renders with the entry highlighted, or reverts on failure. */
-    function persistBlock(block,refocus){
-      var id=block.dataset.id;
-      var fd=new URLSearchParams();
-      fd.set('description',block.dataset.desc||'');
-      fd.set('project_id',block.dataset.projectId||'');
-      setTimes(fd,block.dataset.date,block.dataset.start,block.dataset.end,block.dataset.tz||TZ);
-      fetch('/entries/'+id,{method:'POST',body:fd}).then(function(resp){
-        if(!resp.ok) throw new Error('save failed');
-        refreshWeek(id,refocus);
-      }).catch(function(){ refreshWeek(null); /* revert on failure */ });
-    }
-    /* #946: on touch, starting a scroll with the finger on an entry opened
-       the editor — pointerdown fired before the browser knew it was a
-       scroll. Distinguish tap from scroll: only open the editor on
-       pointerup if the pointer barely moved; a drift past 10px or a
-       browser-takeover (pointercancel) cancels the pending tap. */
-    function startTap(e,tapEl){
-      var tapX=e.clientX,tapY=e.clientY,tapId=e.pointerId;
-      function tapMove(ev){
-        if(ev.pointerId!==tapId) return;
-        if(Math.abs(ev.clientX-tapX)>10||Math.abs(ev.clientY-tapY)>10) tapCancel();
-      }
-      function tapUp(ev){
-        if(ev.pointerId!==tapId) return;
-        tapCancel(); openEdit(tapEl);
-      }
-      function tapCancel(){
-        window.removeEventListener('pointermove',tapMove);
-        window.removeEventListener('pointerup',tapUp);
-        window.removeEventListener('pointercancel',tapCancel);
-      }
-      window.addEventListener('pointermove',tapMove);
-      window.addEventListener('pointerup',tapUp);
-      window.addEventListener('pointercancel',tapCancel);
-    }
-    document.addEventListener('pointerdown',function(e){
-      if(!e.target||!e.target.closest) return;
-      var handle=e.target.closest('[data-resize]');
-      if(handle){
-        var block=handle.closest('.ui-viz-block');
-        if(!block) return;
-        var col=block.closest('.ui-viz-col');
-        var edge=handle.getAttribute('data-resize'); /* "start" or "end" */
-        e.preventDefault(); e.stopPropagation();
-        var start0=toMin(block.dataset.start||'00:00'), end0=toMin(block.dataset.end||'00:00');
-        block.classList.add('is-selected');
-        function rmove(ev){
-          var m=minsAt(ev,col);
-          if(edge==='start') paint(block,Math.max(startOf(block),Math.min(m,end0-15)),end0);
-          else paint(block,start0,Math.min(Math.max(m,start0+15),1439));
-        }
-        function rup(){
-          window.removeEventListener('pointermove',rmove);
-          window.removeEventListener('pointerup',rup);
-          window.removeEventListener('pointercancel',rup);
-          block.classList.remove('is-selected');
-          if(toMin(block.dataset.start)!==start0||toMin(block.dataset.end)!==end0) persistBlock(block);
-        }
-        window.addEventListener('pointermove',rmove);
-        window.addEventListener('pointerup',rup);
-        window.addEventListener('pointercancel',rup);
-        return;
-      }
-      var block=e.target.closest('.ui-viz-block');
-      if(block){
-        /* Locked and running blocks never drag — a tap opens the editor
-           (read-only for locked, delete-less for running). */
-        if(block.dataset.locked||block.classList.contains('is-running')){ startTap(e,block); return; }
-        var col=block.closest('.ui-viz-col');
-        var start0=toMin(block.dataset.start||'00:00'), end0=toMin(block.dataset.end||'00:00');
-        var dur=end0-start0, grabOffset=minsRaw(e,col)-start0;
-        var downX=e.clientX, downY=e.clientY, moved=false;
-        e.preventDefault();
-        function mvmove(ev){
-          if(!moved){
-            if(Math.abs(ev.clientX-downX)<=6&&Math.abs(ev.clientY-downY)<=6) return;
-            moved=true; block.classList.add('is-selected');
-          }
-          var s=Math.round((minsRaw(ev,col)-grabOffset)/15)*15;
-          s=Math.max(startOf(block),Math.min(s,endOf(block)-dur));
-          paint(block,s,s+dur);
-        }
-        function mvup(){
-          window.removeEventListener('pointermove',mvmove);
-          window.removeEventListener('pointerup',mvup);
-          window.removeEventListener('pointercancel',mvcancel);
-          block.classList.remove('is-selected');
-          if(!moved){ openEdit(block); return; }
-          if(toMin(block.dataset.start)!==start0||toMin(block.dataset.end)!==end0) persistBlock(block);
-        }
-        function mvcancel(){
-          window.removeEventListener('pointermove',mvmove);
-          window.removeEventListener('pointerup',mvup);
-          window.removeEventListener('pointercancel',mvcancel);
-          block.classList.remove('is-selected');
-          if(moved) paint(block,start0,end0); /* revert the preview */
-        }
-        window.addEventListener('pointermove',mvmove);
-        window.addEventListener('pointerup',mvup);
-        window.addEventListener('pointercancel',mvcancel);
-        return;
-      }
-      var row=e.target.closest('[data-entry-row]');
-      if(row){ startTap(e,row); return; }
-      var col=e.target.closest('.ui-viz-col');
-      if(!col) return;
-      e.preventDefault();
-      var a=minsAt(e,col);
-      var pv=document.createElement('div');
-      pv.className='ui-viz-block is-preview'; pv.style.setProperty('--entry','var(--color-primary)');
-      col.appendChild(pv); paintGeo(pv,a,a+15);
-      var dragMoved=false;
-      function cmove(ev){ dragMoved=true; var m=minsAt(ev,col);
-        var x=Math.min(a,m),y=Math.max(a,m); paintGeo(pv,x,Math.max(y,x+15)); }
-      function cup(ev){
-        window.removeEventListener('pointermove',cmove);
-        window.removeEventListener('pointerup',cup);
-        window.removeEventListener('pointercancel',ccancel);
-        var m=dragMoved?minsAt(ev,col):a+60;
-        var x=Math.min(a,m),y=Math.max(a,m);
-        if(y-x<15) y=x+15;
-        pv.remove();
-        openCreate(col.dataset.date,x,Math.min(y,1439));
-      }
-      function ccancel(){
-        window.removeEventListener('pointermove',cmove);
-        window.removeEventListener('pointerup',cup);
-        window.removeEventListener('pointercancel',ccancel);
-        pv.remove();
-      }
-      window.addEventListener('pointermove',cmove);
-      window.addEventListener('pointerup',cup);
-      window.addEventListener('pointercancel',ccancel);
-    });
-    /* #213: the server's clock may be in another timezone (e.g. a UTC VPS),
-       so every "right now" presentation follows the viewer's local time:
-       the now-line (column + position), the .today highlight, and running
-       entry extents. Runs on load, every 30s, and after each in-place
-       week refresh. */
-    function clientToday(){
-      var n=new Date();var p=function(x){return String(x).padStart(2,'0');};
-      return String(n.getFullYear()).padStart(4,'0')+'-'+p(n.getMonth()+1)+'-'+p(n.getDate());
-    }
-    /* Position every strip's now-line; strips whose week has no today
-       column hide theirs. The line is a client concept (the server may
-       be in another timezone), so it is created/moved here rather than
-       trusting the server-rendered column. */
-    function placeNow(){
-      var today=clientToday();
-      var n=new Date();var nowMin=n.getHours()*60+n.getMinutes();
-      var strips=document.querySelectorAll('#week .cal-strip');
-      for(var s=0;s<strips.length;s++){
-        (function(strip){
-          var col=strip.querySelector('.ui-viz-col[data-date="'+today+'"]');
-          var line=strip.querySelector('[data-now]');
-          if(!col){ if(line) line.hidden=true; }
-          else {
-            if(!line){
-              line=document.createElement('div');
-              line.className='ui-viz-now'; line.setAttribute('data-now','');
-            }
-            if(line.parentNode!==col) col.appendChild(line);
-            line.style.top=((nowMin-START)/60*HOUR).toFixed(1)+'px'; line.hidden=false;
-            var run=col.querySelectorAll('.ui-viz-block.is-running');
-            for(var i=0;i<run.length;i++){
-              var st=run[i].getAttribute('data-start'); if(!st) continue;
-              var pp=st.split(':'),sm=(+pp[0])*60+(+pp[1]);
-              var trueH=((nowMin-sm)/60)*HOUR-4;
-              /* the growth is capped at the lane's midnight edge */
-              var capH=((1440-sm)/60)*HOUR-2;
-              run[i].style.height=Math.min(Math.max(trueH,22),Math.max(capH,trueH)).toFixed(1)+'px';
-              var grownH=parseFloat(run[i].style.height);
-              var rmeta=run[i].querySelector('.ui-viz-block-meta');
-              if(rmeta) rmeta.style.display=grownH>=40?'':'none';
-              run[i].classList.toggle('is-tall',(nowMin-sm)>=60&&grownH>=64);
-            }
-          }
-          /* The today highlight follows the viewer, not the server: the
-             server-rendered is-today can name the wrong day. Heads are
-             offset by one — the first head cell is the hour gutter. */
-          var cols=strip.querySelectorAll('.ui-viz-col');
-          for(var c=0;c<cols.length;c++)
-            cols[c].classList.toggle('is-today',cols[c].getAttribute('data-date')===today);
-          var heads=strip.querySelector('.ui-viz-heads');
-          if(heads){ var kids=heads.children;
-            for(var k=1;k<kids.length;k++)
-              kids[k].classList.toggle('is-today',!!cols[k-1]&&cols[k-1].getAttribute('data-date')===today); }
-        })(strips[s]);
-      }
-    }
-    /* Scroll one strip: center the now-line when today is visible, else top. */
-    /* #781: the aside hint teaches the grid's drag-to-create gesture, which
-       doesn't exist on the narrow agenda (creation is the per-day + button).
-       The aside isn't a strip descendant, so the 639px container query can't
-       reach it — mirror the breakpoint in JS against the strip's own width
-       (the strip has no padding/border, so clientWidth IS the container width)
-       and toggle the pre-rendered variant via a body class. */
-    function syncCalHint(){
-      var strip=document.querySelector('#week .cal-strip');
-      if(!strip) return;
-      document.body.classList.toggle('cal-agenda-hint',strip.clientWidth<=639);
-    }
-    /* #1219: the week's entry range (minutes), from the blocks' own
-       data-start/data-end — null when the week has no entries. */
-    function stripEntryRange(strip){
-      var first=null,last=null,blocks=strip.querySelectorAll('.ui-viz-block');
-      var nowD=new Date(),nowMin=nowD.getHours()*60+nowD.getMinutes();
-      for(var i=0;i<blocks.length;i++){
-        var s=blocks[i].getAttribute('data-start'),e=blocks[i].getAttribute('data-end');
-        if(!s) continue;
-        var sm=toMin(s),em=e?toMin(e):sm;
-        /* A running block's data-end is a render-time snapshot (start+15);
-           the entry actually runs to now — placeNow grows it on that basis,
-           and the range must agree or the now-line gate reads it as stale. */
-        if(blocks[i].classList.contains('is-running')&&nowMin>em) em=nowMin;
-        if(first===null||sm<first) first=sm;
-        if(last===null||em>last) last=em;
-      }
-      return first===null?null:{first:first,last:last};
-    }
-    /* #1219: where a strip with no usable now-line should open — the
-       earliest entry with 30 minutes of headroom, or 8 AM (480) when the
-       week is empty. Past/future weeks used to open at midnight, hours of
-       empty grid above the first entry. */
-    function stripOpenMin(range){ return range?Math.max(0,range.first-30):480; }
-    /* #1219: the now-line keeps its centring only while now sits inside
-       the week's entry range — an evening view of a morning-only week
-       opens on the work, not on the empty evening. */
-    function nowOutsideRange(line,range){
-      if(!range) return false;
-      var top=parseFloat(line.style.top);
-      if(isNaN(top)) return false;
-      var nowMin=START+top/HOUR*60;
-      return nowMin<range.first-30||nowMin>range.last+30;
-    }
-    function initStripScroll(strip){
-      var sc=strip.querySelector('.cal-scroll'); if(!sc) return;
-      var line=strip.querySelector('[data-now]');
-      var range=stripEntryRange(strip);
-      if(!line||line.hidden||nowOutsideRange(line,range)){
-        sc.scrollTop=Math.max(0,(stripOpenMin(range)-START)/60*HOUR);
-        return;
-      }
-      var lr=line.getBoundingClientRect(),sr=sc.getBoundingClientRect();
-      sc.scrollTop=Math.max(0,sc.scrollTop+(lr.top-sr.top)-sr.height/2);
-    }
-    /* #219: the visible strip's centering smooth-glides (eased, ~600ms);
-       every other path sets instantly. Reduced motion always sets instantly. */
-    function centerVisible(smooth){
-      var strips=trackStrips(); if(strips.length<2) return;
-      var strip=strips[1];
-      var line=strip.querySelector('[data-now]');
-      var sc=strip.querySelector('.cal-scroll');
-      if(!sc) return;
-      var range=stripEntryRange(strip);
-      var target;
-      if(!line||line.hidden||nowOutsideRange(line,range)){
-        target=Math.max(0,(stripOpenMin(range)-START)/60*HOUR);
-      } else {
-        var lr=line.getBoundingClientRect(),sr=sc.getBoundingClientRect();
-        target=Math.max(0,sc.scrollTop+(lr.top-sr.top)-sr.height/2);
-      }
-      if(!smooth||panReduce){ sc.scrollTop=target; return; }
-      /* eased scrollTop animation; user input (wheel/touch) cancels it so the
-         page never fights an in-progress gesture */
-      var start=sc.scrollTop,dist=target-start,t0=null,DUR=600,cancelled=false;
-      function cancel(){ cancelled=true;
-        sc.removeEventListener('wheel',cancel); sc.removeEventListener('touchstart',cancel); }
-      sc.addEventListener('wheel',cancel,{passive:true});
-      sc.addEventListener('touchstart',cancel,{passive:true});
-      function step(t){
-        if(cancelled) return;
-        if(t0===null) t0=t;
-        var p=Math.min(1,(t-t0)/DUR),e=p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
-        sc.scrollTop=start+dist*e;
-        if(p<1) requestAnimationFrame(step); else cancel();
-      }
-      requestAnimationFrame(step);
-    }
-    initCarousel();
-    placeNow();
-    /* Side strips settle instantly; the visible strip smooth-glides to its
-       open target after the entrance animations finish (~590ms) — measuring
-       mid-animation lands the scroll ~12px off. */
-    (function initScroll(){
-      var strips=trackStrips();
-      for(var i=0;i<strips.length;i++) initStripScroll(strips[i]);
-      setTimeout(function(){ centerVisible(true); }, 650);
-    })();
-    setInterval(placeNow,30000);
-    syncCalHint(); /* #781: hint variant follows the strip presentation */
-    window.addEventListener('resize',syncCalHint);
-    /* no-JS fallback: htmx swaps the whole window; re-init the carousel. */
-    document.body.addEventListener('htmx:afterSwap',function(e){
-      if(e.detail&&e.detail.target&&e.detail.target.id==='week'){
-        initCarousel(); placeNow(); centerVisible(false); syncCalHint(); }
-    });
-  })();`;
-  }
-
-  function calendarPage(week?: string): string {
-    return layout("Calendar", weekGrid(week), "calendar", true);
   }
 
   /** #903: entry edit form fields — shared by the full edit page and the
@@ -1252,5 +599,5 @@ export function createCalendarViews(deps: CalendarViewDeps) {
       })();</script>`;
   }
 
-  return { weekInner, weekStrip, weekGrid, calendarPage, editPage, editEntryDialog };
+  return { calendarPage, calDays, calWeek, editPage, editEntryDialog };
 }

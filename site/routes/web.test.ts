@@ -23,6 +23,7 @@ function setup() {
   const unbilledCalls: any[][] = [];
   const todayCalls: any[][] = [];
   const statsCalls: any[][] = [];
+  const calendarCalls: any[] = [];
   const noop = () => "";
   /* #733: data deps resolve per request through getTenant now. */
   const tenant = {
@@ -37,8 +38,8 @@ function setup() {
     timerPartial: noop,
     todayPartial: (...args: any[]) => { todayCalls.push(args); return ""; },
     todayStatsPartial: (...args: any[]) => { statsCalls.push(args); return ""; },
-    weekInner: noop, weekStrip: noop,
-    calendarPage: noop, editPage: () => null,
+    calDays: (from?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(from ?? "") ? "" : null), calWeek: noop,
+    calendarPage: (q: any) => { calendarCalls.push(q); return ""; }, editPage: () => null,
     managePage: views.managePage, clientSelection: views.clientSelection,
     clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, manageListsOob: views.manageListsOob,
     bizProfileSection: noop, dailyTargetSection: views.dailyTargetSection, dailyTargetControl: views.dailyTargetControl, preferencesSection: views.preferencesSection, clientSettingsForm: views.clientSettingsForm, themeSectionHtml: views.themeSectionHtml, themeDotsHtml: views.themeDotsHtml, settingsPage: noop,
@@ -74,7 +75,7 @@ function setup() {
     workspaceEmpty: () => false, demoIds: () => [], seedDemoData: () => {},
     removeDemoData: () => {}, entryToJson: (e: any) => e,
   });
-  return { db, client, handleWeb, unbilledCalls, todayCalls, statsCalls };
+  return { db, client, handleWeb, unbilledCalls, todayCalls, statsCalls, calendarCalls };
 }
 
 function postSettings(handleWeb: any, id: number, fields: Record<string, string>, htmx = true) {
@@ -93,22 +94,29 @@ function getSettings(handleWeb: any, id: number | string, htmx = true) {
   return handleWeb(req, new URL(req.url), `/clients/${id}/settings`, "GET");
 }
 
-describe("calendar ?day= redirect (#1501)", () => {
+describe("calendar views (#1579)", () => {
   function getCalendar(handleWeb: any, qs: string) {
     const req = new Request(`http://x/calendar${qs}`);
     return handleWeb(req, new URL(req.url), "/calendar", "GET");
   }
-  test("a real day redirects to its containing week", async () => {
-    const { handleWeb } = setup();
+  test("?day= opens the Day timeline on that day (no redirect)", async () => {
+    const { handleWeb, calendarCalls } = setup();
     const res = await getCalendar(handleWeb, "?day=2026-09-21");
-    expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe("/calendar?week=2026-09-20");
-  });
-  test("an impossible day falls back to the calendar page, no redirect", async () => {
-    const { handleWeb } = setup();
-    const res = await getCalendar(handleWeb, "?day=2026-02-30");
     expect(res.status).toBe(200);
-    expect(res.headers.get("Location")).toBeNull();
+    expect(calendarCalls[0]).toEqual({ view: "day", day: "2026-09-21", week: undefined });
+  });
+  test("?view=week opens the Week; an old ?week= link (#572) does too", async () => {
+    const { handleWeb, calendarCalls } = setup();
+    await getCalendar(handleWeb, "?view=week");
+    await getCalendar(handleWeb, "?week=2026-09-20");
+    expect(calendarCalls[0].view).toBe("week");
+    expect(calendarCalls[1]).toEqual({ view: "week", day: undefined, week: "2026-09-20" });
+  });
+  test("the day-chunk partial rejects a bad request with 400", async () => {
+    const { handleWeb } = setup();
+    const req = new Request("http://x/partial/cal/days?from=nope&n=7");
+    const res = await handleWeb(req, new URL(req.url), "/partial/cal/days", "GET");
+    expect(res.status).toBe(400);
   });
 });
 
@@ -1118,7 +1126,7 @@ function setupSend() {
     qInvoice, qInvoices,
     notFoundPage: noop, errorPage: noop,
     dashboardPage: noop,
-    timerPartial: noop, todayPartial: noop, weekInner: noop, weekStrip: noop,
+    timerPartial: noop, todayPartial: noop, calDays: noop, calWeek: noop,
     calendarPage: noop, editPage: () => null,
     managePage: noop, clientSelection: noop,
     clientDetailBody: noop, clientListOob: noop,
@@ -1347,7 +1355,7 @@ describe("/manage stacked page (#1203)", () => {
       qInvoices: { all: () => [] } as any,
       notFoundPage: noop, errorPage: noop,
       dashboardPage: noop,
-      timerPartial: noop, todayPartial: noop, weekInner: noop, weekStrip: noop,
+      timerPartial: noop, todayPartial: noop, calDays: noop, calWeek: noop,
       calendarPage: noop, editPage: () => null,
       managePage: views.managePage, clientSelection: views.clientSelection,
       clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, manageListsOob: views.manageListsOob,

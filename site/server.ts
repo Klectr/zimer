@@ -25,7 +25,7 @@ import { resourcePath } from "./lib/paths.ts"; /* #519 */
 import { createRevenue } from "./lib/revenue.ts";
 import { themeCss, themeKey } from "./lib/theme.ts"; /* #884 */
 import { workspaceEmpty, demoIds, seedDemoData, removeDemoData, demoBanner, demoDrawerRow } from "./lib/demo.ts";
-import { createDomain, CAL_HOUR_PX, dayTargetSecs } from "./lib/domain.ts";
+import { createDomain, dayTargetSecs } from "./lib/domain.ts";
 import { createLayoutViews, trialBannerHtml, posthogSnippet } from "./views/layout.ts";
 import { createPublicViews } from "./views/public.ts";
 import { createLandingViews } from "./views/landing.ts"; /* #731 */
@@ -120,9 +120,9 @@ function buildTenantTree(bundle: DbBundle, dbPath: string): WebTenant & ApiTenan
     db, qRunning, qRange, layout, demoBanner, projectOptions, projectOptionRows,
     dayTargetSecs: () => dayTargetSecs(db), /* #908: per-request read of the user's setting */
   });
-  const { weekInner, weekStrip, weekGrid, calendarPage, editPage, editEntryDialog } = createCalendarViews({
+  const { calendarPage, calDays, calWeek, editPage, editEntryDialog } = createCalendarViews({
     db, qOne, qRange, entrySelect: ENTRY_SELECT, layout, projectOptionRows, weekTargetBar,
-    calHourPx: CAL_HOUR_PX,
+    dayTargetSecs: () => dayTargetSecs(db), /* #908 */
   });
   const { managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml } =
     createManageViews({ db, layout, unbilledByClient, isOverdue });
@@ -157,7 +157,7 @@ function buildTenantTree(bundle: DbBundle, dbPath: string): WebTenant & ApiTenan
     db, dbPath,
     qRunning, qOne, qRange, qInvoice, qInvoices,
     notFoundPage, errorPage,
-    dashboardPage, timerPartial, todayPartial, todayStatsPartial, weekInner, weekStrip,
+    dashboardPage, timerPartial, todayPartial, todayStatsPartial, calDays, calWeek,
     calendarPage, editPage, editEntryDialog,
     managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml,
     invoicesPage, invoiceNewPage, defaultNewInvParams, invoiceStep2, invoiceDetailBody, invoiceListOob, invoiceListRegion, invoiceDoc, publicInvoicePage,

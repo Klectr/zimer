@@ -17,6 +17,7 @@ export const ICONS: Record<string, string> = {
   /* #949: hamburger for the compact navigation drawer. */
   menu: `<line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>`,
   chevron_left: `<polyline points="15 18 9 12 15 6"/>`,
+  moon: `<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/>`,
   chevron_right: `<polyline points="9 18 15 12 9 6"/>`,
   arrow_left: `<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>`,
   copy: `<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>`,

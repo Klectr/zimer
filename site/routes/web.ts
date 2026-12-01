@@ -7,7 +7,7 @@ import { entryDay, entryZone, hmOf, onWallDays, validTz, wallDayParam, wallParts
 import { INVOICE_ZONE } from "../lib/domain.ts";
 import { join, normalize, sep } from "node:path";
 import type { Database, Statement } from "bun:sqlite";
-import { addDays, clientColor, clientDay, csvCell, entryIsLocked, isPaymentTermsKey, round2, termsDays, termsKey, todayStr, utcWeekday, validYmd } from "../lib/format.ts";
+import { addDays, clientColor, clientDay, csvCell, entryIsLocked, isPaymentTermsKey, round2, termsDays, termsKey, todayStr, validYmd } from "../lib/format.ts";
 import type { Entry, Invoice, InvoiceItem } from "../lib/types.ts";
 import type { ClientSel } from "../views/manage.ts"; /* #367 */
 import type { PdfInvoice } from "../pdf.ts";
@@ -47,9 +47,9 @@ export interface WebTenant {
   timerPartial: () => string;
   todayPartial: (from?: string, to?: string, wall?: WallDay) => string;
   todayStatsPartial: (from?: string, to?: string, weekFrom?: string, weekTo?: string, wall?: WallDay) => string;
-  weekInner: (weekStr?: string, tz?: string) => string;
-  weekStrip: (weekStr?: string, tz?: string) => string;
-  calendarPage: (week?: string) => string;
+  calendarPage: (q?: { view?: string; day?: string; week?: string }) => string;
+  calDays: (from?: string, n?: string, tz?: string) => string | null; /* #1579 */
+  calWeek: (week?: string, tz?: string) => string; /* #1579 */
   editPage: (id: number) => string | null;
   editEntryDialog: (id: number) => string | null; /* #903 */
   managePage: () => string;
@@ -486,7 +486,7 @@ export function createWebRouter(deps: WebDeps) {
           const {
             db, dbPath, qRunning, qOne, qRange, qInvoice, qInvoices,
             notFoundPage, errorPage,
-            dashboardPage, timerPartial, todayPartial, todayStatsPartial, weekInner, weekStrip,
+            dashboardPage, timerPartial, todayPartial, todayStatsPartial, calDays, calWeek,
             calendarPage, editPage, editEntryDialog, managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, invoicesPage, invoiceNewPage, invoiceListRegion,
             defaultNewInvParams, invoiceStep2, invoiceDetailBody, invoiceListOob, invoiceDoc, publicInvoicePage,
             getInvoice, invoiceTotals,
@@ -513,14 +513,14 @@ export function createWebRouter(deps: WebDeps) {
 
           if (path === "/" && method === "GET") return html(dashboardPage());
           if (path === "/partial/timer" && method === "GET") return html(timerPartial());
-          /* #572: ?strip=1 fills one recycled carousel strip with a single
-             week's inner HTML; without it the full three-week window renders. */
-          if (path === "/partial/week" && method === "GET") {
-            const w = new URL(req.url).searchParams.get("week") || undefined;
-            const tz = new URL(req.url).searchParams.get("tz") || undefined;
-            const strip = new URL(req.url).searchParams.get("strip");
-            return html(strip ? weekStrip(w || undefined, tz || undefined) : weekInner(w || undefined, tz || undefined));
+          /* #1579: a chunk of the Day timeline (?from=YYYY-MM-DD&n=days) and
+             one Week (?week=), both in the client's zone (?tz=, #256). */
+          if (path === "/partial/cal/days" && method === "GET") {
+            const frag = calDays(url.searchParams.get("from") || undefined, url.searchParams.get("n") || undefined, url.searchParams.get("tz") || undefined);
+            return frag === null ? new Response("from must be a date and n 1–31", { status: 400 }) : html(frag);
           }
+          if (path === "/partial/cal/week" && method === "GET")
+            return html(calWeek(url.searchParams.get("week") || undefined, url.searchParams.get("tz") || undefined));
           /* #255: the client passes its own day bounds as UTC instants
              (?from=&to=, from client-local midnight); validate strictly,
              fall back to the server's day. */
@@ -581,15 +581,12 @@ export function createWebRouter(deps: WebDeps) {
             return html(timerPartial(), 200, { "HX-Trigger": "timer-updated, timer-stopped" });
           }
           if (path === "/calendar" && method === "GET") {
-            /* #572: day mode is gone; old ?day= links redirect to the
-               containing week. Invalid values fall back to this week. */
-            const dp = validYmd(url.searchParams.get("day")); /* #1501 */
-            if (dp) {
-              const [y, m, d] = dp.split("-").map(Number);
-              const sun = addDays(dp, -utcWeekday(y, m, d));
-              return new Response(null, { status: 302, headers: { Location: `/calendar?week=${sun}` } });
-            }
-            return html(calendarPage(url.searchParams.get("week") || undefined));
+            /* #1579: Day (the timeline, default; ?day= opens on that day) or
+               ?view=week. An old ?week= link (#572) opens that week. */
+            const sp = url.searchParams;
+            const week = sp.get("week") || undefined;
+            const view = sp.get("view") === "week" || (week && !sp.get("view")) ? "week" : "day";
+            return html(calendarPage({ view, day: sp.get("day") || undefined, week }));
           }
 
           if (path === "/entries" && method === "POST") {

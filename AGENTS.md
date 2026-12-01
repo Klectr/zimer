@@ -55,12 +55,16 @@ This is the most violated thing by new agents, so it's up front, not linked:
   a page header, a pane) is a plain function in `site/views/` built from
   `site/ui` components — no story, and never a "component" just to move
   markup out of a view.
-- **No horizontal scrolling, ever.** Layouts fit their container or change
-  pattern (see the calendar rule in DESIGN.md).
-- **Calendar conventions:** single-lane days showing tracked time only;
-  entries are full-width, never side-by-side; overlaps get a soft upward
-  layered shadow. The drag visualizer's interactions (drag to move, handles
-  to resize, 15-minute snap) are a keeper — restyle, never remove.
+- **No horizontal scrolling** — layouts fit their container or change
+  pattern. One sanctioned exception: the calendar's Day timeline, a single
+  strip that scrolls sideways through days (the page itself never does).
+- **Calendar conventions (#1579):** Day is one horizontal timeline
+  (sun-up to sundown per day, nights folded between days); Week is
+  vertical columns, midnight to midnight, nights folded into bands at the
+  top and foot. Entries are full-width, single-lane, and never overlap —
+  a drag stops at a neighbour or settles in the nearest gap. Cards follow
+  DESIGN.md › Entry cards. Drag to create, drag to move (across day/night
+  and days), drag an edge to resize, 15-minute snap — restyle, never remove.
 
 ## Product decisions — don't relitigate
 

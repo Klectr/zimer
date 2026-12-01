@@ -7,9 +7,8 @@ import { describe, expect, test } from "bun:test";
 const css = await Bun.file(new URL("../static/style.css", import.meta.url)).text();
 
 const DOCUMENT = /\.md-table|\.template-modern|\.inv-modern-|\.inv-dates-line/;
-/* Named one-offs with their own pinned tests: the compact calendar hint on
-   narrow viewports (#945). */
-const EXCEPTIONS = new Set([".cal-supporting .cal-hint"]);
+/* Named one-offs with their own pinned tests (none at present). */
+const EXCEPTIONS = new Set<string>([]);
 
 function rules(src: string): { selector: string; body: string }[] {
   const out: { selector: string; body: string }[] = [];

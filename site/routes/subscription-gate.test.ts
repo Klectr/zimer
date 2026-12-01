@@ -44,7 +44,7 @@ function webSetup(accounts: ReturnType<typeof createAccountsDb>, gate: any, host
     qInvoice: stubStatement(), qInvoices: stubStatement(),
     notFoundPage: noop, errorPage: noop,
     dashboardPage: () => "DASHBOARD",
-    timerPartial: noop, todayPartial: noop, weekInner: noop, weekStrip: noop,
+    timerPartial: noop, todayPartial: noop, calDays: noop, calWeek: noop,
     calendarPage: noop, editPage: () => null,
     managePage: noop, clientSelection: () => null, clientDialogBody: noop, clientDialogProjects: noop, manageListsOob: noop,
     bizProfileSection: noop, clientSettingsForm: noop, settingsPage: noop,
