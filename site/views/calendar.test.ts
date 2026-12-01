@@ -245,3 +245,19 @@ describe("no-overlap fit (calendar.js)", async () => {
     expect(fit(busy, 735, 60)).toBe(720);
   });
 });
+
+/** #1607: loadWeek sized the grid before syncWeek filled the header's date
+ *  line, so the grid was fit for a taller box than it ended up in and the
+ *  bottom night band hung below the container; and nothing re-fit when the
+ *  Week box's own height changed later. */
+describe("week fit ordering (calendar.js, #1607)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  test("loadWeek syncs the header before fitting the grid", () => {
+    const body = src.slice(src.indexOf("function loadWeek(sun)"), src.indexOf("function syncWeek()"));
+    expect(body.indexOf("syncWeek();")).toBeGreaterThan(-1);
+    expect(body.indexOf("syncWeek();")).toBeLessThan(body.indexOf("fitWeek();"));
+  });
+  test("a ResizeObserver on the Week box re-fits it", () => {
+    expect(src).toContain("}).observe(wkHost);");
+  });
+});
