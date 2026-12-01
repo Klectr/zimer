@@ -233,3 +233,35 @@ describe("settings support channel", () => {
     }
   });
 });
+
+describe("unauthenticated app requests (#1593)", () => {
+  test("a plain request for an app page still 302s to /login", async () => {
+    const { handleWeb } = setup(false);
+    const res = await get(handleWeb, "/", false);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/login");
+  });
+
+  test("a plain request for a partial still 302s to /login", async () => {
+    const { handleWeb } = setup(false);
+    const res = await get(handleWeb, "/partial/today", false);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/login");
+  });
+
+  test("an HTMX partial request gets 401 + HX-Redirect, never the login page to swap in", async () => {
+    const { handleWeb } = setup(false);
+    const res = await get(handleWeb, "/partial/today", false, true);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("hx-redirect")).toBe("/login");
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toBe("");
+  });
+
+  test("an HTMX page request gets the same HX-Redirect treatment", async () => {
+    const { handleWeb } = setup(false);
+    const res = await get(handleWeb, "/calendar", false, true);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("hx-redirect")).toBe("/login");
+  });
+});
