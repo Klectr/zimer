@@ -146,7 +146,12 @@
     weekSun = sun;
     return getHtml("/partial/cal/week?week=" + sun).then(function (h) {
       if (weekSun !== sun) return;
-      wkHost.innerHTML = h; fitWeek(); markShort(wkHost); placeNow(); syncWeek();
+      /* night bands you opened stay open through saves and week changes */
+      var old = curWeek(), early = old && old.classList.contains("open-early"), late = old && old.classList.contains("open-late");
+      wkHost.innerHTML = h;
+      var w = curWeek();
+      if (w) { w.classList.toggle("open-early", !!early); w.classList.toggle("open-late", !!late); }
+      fitWeek(); markShort(wkHost); placeNow(); syncWeek();
     });
   }
   function syncWeek() {
@@ -171,11 +176,17 @@
 
   /* ---------- views, URL, header ---------- */
   function setUrl(u) { try { if (location.pathname + location.search !== u) history.replaceState(null, "", u); } catch (e) {} }
+  /* the view you last picked (Day or Week) comes back when you return to
+     the calendar; an explicit ?view=/?day=/?week= link always wins */
+  var VIEW_KEY = "zimer.calendar.view";
+  function rememberView(m) { try { localStorage.setItem(VIEW_KEY, m); } catch (e) {} }
+  function rememberedView() { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } }
   function setMode(m, date) {
     /* read the day in view before the panels swap (a hidden strip has no layout) */
     var seen = mode === "day" && first && inView() ? inView().dataset.date : null;
     mode = m;
     root.dataset.view = m;
+    rememberView(m);
     root.querySelectorAll("[data-cal-view] [data-segment]").forEach(function (a) {
       var on = a.dataset.segment === m;
       a.classList.toggle("is-selected", on);
@@ -591,6 +602,7 @@
   });
 
   /* ---------- start ---------- */
+  if (!/[?&](view|day|week)=/.test(location.search) && rememberedView() === "week") mode = "week";
   if (mode === "week") setMode("week", root.dataset.week || undefined);
   else loadAround(root.dataset.day || todayYmd()).then(function () { goDay(root.dataset.day || todayYmd(), false); });
 
