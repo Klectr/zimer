@@ -94,7 +94,7 @@ Borders first, shadows last, exactly as LobeHub: translucent 1px borders are the
 
 ## Motion
 
-Motion clarifies change; it is never decoration. 100–200ms for state changes and popovers, up to ~300ms for overlays and modals, physical easing. Honor `prefers-reduced-motion` by dropping nonessential animation. No looping or attention-grabbing animation.
+Motion clarifies change; it is never decoration. 100–200ms for state changes and popovers, up to ~300ms for overlays and modals, physical easing. Honor `prefers-reduced-motion` by dropping nonessential animation. No looping or attention-grabbing animation — with one exception: the running entry card's sheen (see Entry cards). It is slow (one pass every ~2.4s), low-contrast, loops seamlessly, and stops under `prefers-reduced-motion`.
 
 ## Shapes
 
@@ -109,6 +109,23 @@ Use Zimer's existing shared components and server templates; don't hand-roll a n
 - Control heights: 28 / 36 / 40. Default 36.
 - Disabled uses `colorTextQuaternary` + not-allowed cursor. Every interactive element shows a visible `:focus-visible` ring.
 - HTMX states are design states: the `htmx-request` class drives loading buttons; toasts arrive as out-of-band swaps and confirm outcomes by name.
+
+### Entry cards
+
+A calendar entry card says several things at once, so each visual channel carries exactly one meaning and states combine without colliding.
+
+| Channel | Meaning |
+|---|---|
+| Hue | The client — never a status. Clients pick a preset (Orange, Amber, Green, Blue, Violet, Pink, Red) or a custom color. |
+| Fill strength | Billing state. **Tinted**: billable, not yet Zinvoiced. **Faded**: on a Zinvoice — locked, it can't be dragged. **Hollow** (surface fill, border only): non-billable — counted, never Zinvoiced. |
+| Motion | **Running**: a slow sheen sweeps the card while its Zimer runs. |
+| Dashed edge | Structure. **One dashed edge**: the entry continues past sundown or sun-up into the next section. **All-dashed pumpkin border** on a pumpkin tint: a draft being drawn, not saved yet. |
+
+- Cards are opaque. Tints mix the client color into the container surface — `color-mix(in srgb, <client> 18%, var(--color-bg-container))` — never into transparency, so grid lines, the hover slot, and night shading never show through. Faded is 7% with a `colorBorder` edge and `colorTextSecondary` text; hover deepens the tint to 26%; the border is the client at 50%.
+- No colored accent bar: the card's hue lives in its fill and 1px border (see Do's and Don'ts).
+- Never put a status hue (success green, error red) on a card. Running is shown by motion, not color — a green "running" card is indistinguishable from a green client.
+- States combine by channel: a running non-billable entry is hollow with the sheen; a Zinvoiced entry that runs into the night is faded with a dashed edge.
+- State is never color alone: each card's accessible name ends with its state ("Zinvoiced", "Non-billable", "Running"), and the calendar offers a Key that explains every channel.
 
 ## Voice & Content
 
