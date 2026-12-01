@@ -155,9 +155,12 @@ function billingWallPage(sub: Subscription | null): string {
     cta +
     `<form method="POST" action="/logout" style="margin-top:var(--spacing-md)">${button({ label: "Log out", variant: "ghost", size: "sm", type: "submit" })}</form>`;
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
+  <meta name="robots" content="noindex">
   <title>${headline} · Zimer</title>
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
+  <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   </head>
   <body><main class="login">
   ${card({ content })}

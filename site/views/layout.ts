@@ -133,6 +133,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
   <title>${esc(title)} · Zimer</title>
   <script src="https://unpkg.com/htmx.org@2.0.4"></script>
   ${phHead}
@@ -149,6 +150,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <script src="${staticUrl("shortcut.js")}" defer></script>
   <script src="${staticUrl("terms.js")}" defer></script>
   <script src="${staticUrl("dialog.js")}" defer></script>
+  <script src="${staticUrl("controls.js")}" defer></script>
   ${phHead ? `<script src="${staticUrl("analytics.js")}" defer></script>` : ""}
   </head>
   <body class="app${fixed ? " app-fixed" : ""}" data-timer-running="${running ? 1 : 0}"${startAttr}>
@@ -186,6 +188,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#08090a">
   <title>${esc(title)} &middot; Zimer</title>
   <link rel="stylesheet" href="${staticUrl("style.css")}">
   <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">

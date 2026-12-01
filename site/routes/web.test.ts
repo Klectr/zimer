@@ -23,6 +23,7 @@ function setup() {
   const unbilledCalls: any[][] = [];
   const todayCalls: any[][] = [];
   const statsCalls: any[][] = [];
+  const calendarCalls: any[] = [];
   const noop = () => "";
   /* #733: data deps resolve per request through getTenant now. */
   const tenant = {
@@ -37,8 +38,8 @@ function setup() {
     timerPartial: noop,
     todayPartial: (...args: any[]) => { todayCalls.push(args); return ""; },
     todayStatsPartial: (...args: any[]) => { statsCalls.push(args); return ""; },
-    weekInner: noop, weekStrip: noop,
-    calendarPage: noop, editPage: () => null,
+    calDays: (from?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(from ?? "") ? "" : null), calWeek: noop,
+    calendarPage: (q: any) => { calendarCalls.push(q); return ""; }, editPage: () => null,
     managePage: views.managePage, clientSelection: views.clientSelection,
     clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, manageListsOob: views.manageListsOob,
     bizProfileSection: noop, dailyTargetSection: views.dailyTargetSection, dailyTargetControl: views.dailyTargetControl, preferencesSection: views.preferencesSection, clientSettingsForm: views.clientSettingsForm, themeSectionHtml: views.themeSectionHtml, themeDotsHtml: views.themeDotsHtml, settingsPage: noop,
@@ -74,7 +75,7 @@ function setup() {
     workspaceEmpty: () => false, demoIds: () => [], seedDemoData: () => {},
     removeDemoData: () => {}, entryToJson: (e: any) => e,
   });
-  return { db, client, handleWeb, unbilledCalls, todayCalls, statsCalls };
+  return { db, client, handleWeb, unbilledCalls, todayCalls, statsCalls, calendarCalls };
 }
 
 function postSettings(handleWeb: any, id: number, fields: Record<string, string>, htmx = true) {
@@ -93,22 +94,29 @@ function getSettings(handleWeb: any, id: number | string, htmx = true) {
   return handleWeb(req, new URL(req.url), `/clients/${id}/settings`, "GET");
 }
 
-describe("calendar ?day= redirect (#1501)", () => {
+describe("calendar views (#1579)", () => {
   function getCalendar(handleWeb: any, qs: string) {
     const req = new Request(`http://x/calendar${qs}`);
     return handleWeb(req, new URL(req.url), "/calendar", "GET");
   }
-  test("a real day redirects to its containing week", async () => {
-    const { handleWeb } = setup();
+  test("?day= opens the Day timeline on that day (no redirect)", async () => {
+    const { handleWeb, calendarCalls } = setup();
     const res = await getCalendar(handleWeb, "?day=2026-09-21");
-    expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe("/calendar?week=2026-09-20");
-  });
-  test("an impossible day falls back to the calendar page, no redirect", async () => {
-    const { handleWeb } = setup();
-    const res = await getCalendar(handleWeb, "?day=2026-02-30");
     expect(res.status).toBe(200);
-    expect(res.headers.get("Location")).toBeNull();
+    expect(calendarCalls[0]).toEqual({ view: "day", day: "2026-09-21", week: undefined });
+  });
+  test("?view=week opens the Week; an old ?week= link (#572) does too", async () => {
+    const { handleWeb, calendarCalls } = setup();
+    await getCalendar(handleWeb, "?view=week");
+    await getCalendar(handleWeb, "?week=2026-09-20");
+    expect(calendarCalls[0].view).toBe("week");
+    expect(calendarCalls[1]).toEqual({ view: "week", day: undefined, week: "2026-09-20" });
+  });
+  test("the day-chunk partial rejects a bad request with 400", async () => {
+    const { handleWeb } = setup();
+    const req = new Request("http://x/partial/cal/days?from=nope&n=7");
+    const res = await handleWeb(req, new URL(req.url), "/partial/cal/days", "GET");
+    expect(res.status).toBe(400);
   });
 });
 
@@ -1118,7 +1126,7 @@ function setupSend() {
     qInvoice, qInvoices,
     notFoundPage: noop, errorPage: noop,
     dashboardPage: noop,
-    timerPartial: noop, todayPartial: noop, weekInner: noop, weekStrip: noop,
+    timerPartial: noop, todayPartial: noop, calDays: noop, calWeek: noop,
     calendarPage: noop, editPage: () => null,
     managePage: noop, clientSelection: noop,
     clientDetailBody: noop, clientListOob: noop,
@@ -1347,7 +1355,7 @@ describe("/manage stacked page (#1203)", () => {
       qInvoices: { all: () => [] } as any,
       notFoundPage: noop, errorPage: noop,
       dashboardPage: noop,
-      timerPartial: noop, todayPartial: noop, weekInner: noop, weekStrip: noop,
+      timerPartial: noop, todayPartial: noop, calDays: noop, calWeek: noop,
       calendarPage: noop, editPage: () => null,
       managePage: views.managePage, clientSelection: views.clientSelection,
       clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, manageListsOob: views.manageListsOob,
@@ -1649,6 +1657,12 @@ describe("logout and CSRF guard (#912)", () => {
     expect(res.status).toBe(403);
     const body = await res.text();
     expect(body).toContain("Request blocked");
+    /* #1575: the blocked page is a dead end — noindex like login/signup. */
+    expect(body).toContain('<meta name="robots" content="noindex">');
+    /* #1571: the CSRF page head carries the PNG favicon pair, not logo.svg. */
+    expect(body).toContain('href="/static/favicon-32.png?v=');
+    expect(body).toContain('rel="apple-touch-icon" href="/static/alien-180.png?v=');
+    expect(body).not.toContain("logo.svg");
   });
 
   test("POST with a mismatched Referer and no Origin is rejected too", async () => {
@@ -1689,10 +1703,22 @@ describe("entry create idempotency (#930)", () => {
     expect(rows.c).toBe(1);
   });
 
-  test("distinct entries still create separately", async () => {
+  /* #1581: a distinct entry at the same time is no duplicate — the dedupe
+     guard lets it through, and the overlap check then refuses it (409, not
+     the dedupe's 200). */
+  test("distinct entries are not deduped (same time: refused as an overlap)", async () => {
     const { db, handleWeb } = setup();
     await postEntry(handleWeb, fields);
     const r = await postEntry(handleWeb, { ...fields, description: "different" });
+    expect(r!.status).toBe(409);
+    const rows = db.query("SELECT COUNT(*) c FROM time_entries").get() as any;
+    expect(rows.c).toBe(1);
+  });
+
+  test("distinct entries at different times still create separately", async () => {
+    const { db, handleWeb } = setup();
+    await postEntry(handleWeb, fields);
+    const r = await postEntry(handleWeb, { ...fields, description: "different", start_time: "2026-10-08T10:00:00Z", end_time: "2026-10-08T11:00:00Z" });
     expect(r!.status).toBe(201);
     const rows = db.query("SELECT COUNT(*) c FROM time_entries").get() as any;
     expect(rows.c).toBe(2);
@@ -1702,9 +1728,9 @@ describe("entry create idempotency (#930)", () => {
     const { db, handleWeb } = setup();
     db.query("INSERT INTO time_entries (description, start_time, end_time, created_at) VALUES ('', '2026-10-08T09:00:00.000Z', '2026-10-08T10:00:00.000Z', '2026-10-08T08:00:00.000Z')").run();
     const r = await postEntry(handleWeb, fields);
-    expect(r!.status).toBe(201);
+    expect(r!.status).toBe(409); /* not the dedupe's 200 — and it would overlap (#1581) */
     const rows = db.query("SELECT COUNT(*) c FROM time_entries").get() as any;
-    expect(rows.c).toBe(2);
+    expect(rows.c).toBe(1);
   });
 });
 
@@ -2155,6 +2181,42 @@ describe("web entry project_id validation (#1462)", () => {
     const r = await handleWeb(req, new URL(req.url), "/clients/999/delete", "POST");
     expect(r!.status).toBe(404);
     expect(JSON.parse(r!.headers.get("HX-Trigger")!)).toEqual({ "tk-toast": "That client no longer exists" });
+  });
+
+  test("HTMX client delete: no redirect — the table and counts swap out of band and the toast names the client", async () => {
+    const { handleWeb, db, client } = setup() as any;
+    db.query("INSERT INTO projects (client_id, name) VALUES (?, 'Site')").run(client.id);
+    const req = new Request(`http://x/clients/${client.id}/delete`, { method: "POST", headers: { "HX-Request": "true" } });
+    const r = await handleWeb(req, new URL(req.url), `/clients/${client.id}/delete`, "POST");
+    expect(r!.status).toBe(200);
+    expect(r!.headers.get("Location")).toBeNull();
+    expect(JSON.parse(r!.headers.get("HX-Trigger")!)).toEqual({ "tk-toast": "Bytebot deleted" });
+    const body = await r!.text();
+    expect(body).toContain('id="client-table-card" hx-swap-oob="true"');
+    expect(body).toContain('id="mg-sub" hx-swap-oob="true"');
+    expect(body).not.toContain("Bytebot");
+    expect(db.query("SELECT id FROM clients WHERE id = ?").get(client.id)).toBeNull();
+    expect((db.query("SELECT client_id FROM projects WHERE name = 'Site'").get() as any).client_id).toBeNull();
+  });
+
+  test("HTMX client delete works for names outside Latin-1 (curly apostrophe, CJK, emoji)", async () => {
+    for (const name of ["O’Neil", "日本 Ltd", "Party 🎉 Co"]) {
+      const { handleWeb, db } = setup() as any;
+      const id = (db.query("INSERT INTO clients (name) VALUES (?) RETURNING id").get(name) as any).id;
+      const req = new Request(`http://x/clients/${id}/delete`, { method: "POST", headers: { "HX-Request": "true" } });
+      const r = await handleWeb(req, new URL(req.url), `/clients/${id}/delete`, "POST");
+      expect(r!.status).toBe(200);
+      expect(JSON.parse(r!.headers.get("HX-Trigger")!)).toEqual({ "tk-toast": `${name} deleted` });
+    }
+  });
+
+  test("plain client delete still redirects to /manage", async () => {
+    const { handleWeb, db, client } = setup() as any;
+    const req = new Request(`http://x/clients/${client.id}/delete`, { method: "POST" });
+    const r = await handleWeb(req, new URL(req.url), `/clients/${client.id}/delete`, "POST");
+    expect(r!.status).toBe(302);
+    expect(r!.headers.get("Location")).toBe("/manage");
+    expect(db.query("SELECT id FROM clients WHERE id = ?").get(client.id)).toBeNull();
   });
 
   test("POST /projects/:id/delete for a nonexistent project is 404 (#1474)", async () => {

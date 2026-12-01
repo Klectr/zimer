@@ -4,7 +4,7 @@
  *  projects, and its delete action. */
 
 import type { Database } from "bun:sqlite";
-import { clientColor, durationSeconds, esc, fmtDur, PAYMENT_TERMS, round2, schemeColor, termsDescription, termsKey, todayStr } from "../lib/format.ts";
+import { CLIENT_SWATCHES, clientColor, durationSeconds, esc, fmtDur, PAYMENT_TERMS, round2, schemeColor, termsDescription, termsKey, todayStr } from "../lib/format.ts";
 import type { PaymentTermsKey } from "../lib/format.ts";
 import { icon } from "../lib/icons.ts";
 import { THEMES, themeKey } from "../lib/theme.ts"; /* #884 */
@@ -16,9 +16,12 @@ import { button } from "../ui/button.ts";
 import { card } from "../ui/card.ts";
 import { clientTable, type ClientTableRow } from "../ui/client-table.ts";
 import { clientRow } from "../ui/rows.ts";
+import { list } from "../ui/list.ts";
 import { dayTargetSecs } from "../lib/domain.ts"; /* #908: daily target setting */
 import { appHeader } from "../ui/app-header.ts";
 import { iconButton } from "../ui/icon-button.ts";
+import { tabCount, tabPanel, tabs } from "../ui/tabs.ts";
+import { colorSwatches } from "../ui/color-swatches.ts";
 
 /* The selection a client dialog opens for. "none" is the pseudo-client
    holding projects with no client assigned. */
@@ -248,35 +251,67 @@ export function createManageViews(deps: ManageViewDeps) {
   const addProjectForm = (clientId: number | null) => `
       <form method="post" action="/projects" class="ui-add-project-form" hx-post="/projects" hx-target="#client-dialog-projects" hx-swap="outerHTML">
         ${clientId == null ? "" : `<input type="hidden" name="client_id" value="${clientId}">`}
-        <div class="ui-add-project-grow">${textField({ id: "mp-name", label: "New project", name: "name", required: true })}</div>
+        <div class="ui-add-project-grow">${textField({ id: "mp-name", label: "New project", name: "name", required: true, placeholder: "e.g. Website rebuild" })}</div>
         ${iconButton({ icon: "add", label: "Add project", type: "submit" })}
       </form>`;
 
-  function clientDialogProjects(sel: ClientSel, error?: string): string {
+  const CD_TABS = "cd-tabs";
+
+  function projectsOf(sel: ClientSel): any[] {
     const { byClient, unassigned } = manageData();
+    return sel.kind === "client" ? (byClient.get(sel.client.id) || []) : unassigned;
+  }
+
+  /* A client's projects sit in the Projects tab, which names them; the
+     No client dialog has no tabs, so it keeps its heading. */
+  function projectsBlock(sel: ClientSel, error?: string): string {
     const isClient = sel.kind === "client";
-    const projects = isClient ? (byClient.get(sel.client.id) || []) : unassigned;
     return `<div id="client-dialog-projects">
-      <h3 class="ui-block-title">Projects</h3>
+      ${isClient ? "" : `<h3 class="ui-block-title">Projects</h3>`}
       ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
       ${addProjectForm(isClient ? sel.client.id : null)}
-      <div class="ui-list">
-        ${projects.map(projectRow).join("")}
-      </div>
+      ${list({
+        rows: projectsOf(sel).map(projectRow),
+        scroll: isClient,
+        emptyText: isClient ? "No projects yet. Add one above." : "No unassigned projects.",
+      })}
     </div>`;
+  }
+
+  /* Route responses to project add/delete: the block plus the Projects
+     tab's count, swapped out of band. */
+  function clientDialogProjects(sel: ClientSel, error?: string): string {
+    return projectsBlock(sel, error) +
+      (sel.kind === "client" ? tabCount(CD_TABS, "projects", projectsOf(sel).length, true) : "");
   }
 
   function clientDialogBody(sel: ClientSel): string {
     if (sel.kind === "none") {
-      return `<div data-client-name="No client">${clientDialogProjects(sel)}</div>`;
+      return `<div data-client-name="No client">${projectsBlock(sel)}</div>`;
     }
     const c = sel.client;
-    /* Projects lead: they're what people open a client for most. The
-       contact form follows under its own Details heading. */
-    return clientDialogProjects(sel) + `<h3 class="ui-block-title cd-details-title">Details</h3>` + clientSettingsForm(c) + `
-      <form method="post" action="/clients/${c.id}/delete" class="detail-form manage-delete-client">
-        ${button({ label: "Delete client", variant: "ghost", danger: true, type: "submit", attrs: 'data-confirm="Delete this client? Its projects move to No client." data-confirm-label="Delete client"' })}
-      </form>`;
+    const sub = [c.email, c.website].map((v) => String(v || "").trim()).filter(Boolean).join(" · ");
+    return `<div class="cd-tabbed" data-client-name="${esc(c.name || "")}" data-client-sub="${esc(sub)}" data-client-color="${clientColor(c.color)}">` +
+      tabs({
+        id: CD_TABS,
+        label: "Client sections",
+        items: [
+          { id: "billing", label: "Billing" },
+          { id: "projects", label: "Projects", count: projectsOf(sel).length },
+          { id: "contact", label: "Contact" },
+        ],
+      }) +
+      clientSettingsForm(c) +
+      tabPanel({ id: CD_TABS, item: "projects", selected: false, content: projectsBlock(sel) }) +
+      `<div class="cd-foot">
+        <form method="post" action="/clients/${c.id}/delete" hx-post="/clients/${c.id}/delete" hx-swap="none">
+          ${button({ label: "Delete client", variant: "ghost", danger: true, type: "submit", attrs: 'data-confirm="Delete this client? Its projects move to No client." data-confirm-label="Delete client"' })}
+        </form>
+        <span class="cd-foot-spacer"></span>
+        ${button({ label: "Cancel", type: "button", variant: "ghost", id: "client-settings-cancel" })}
+        ${button({ label: "Save client", type: "submit", variant: "primary", attrs: 'form="client-settings-form"' })}
+      </div>` +
+      `</div>`;
   }
 
   /* #630: client settings form — all eight editable client fields,
@@ -289,24 +324,27 @@ export function createManageViews(deps: ManageViewDeps) {
       { value: "", label: "Use global terms", desc: "Falls back to the global payment terms." },
       ...termsOptions(),
     ];
-    return `<form method="post" action="/clients/${c.id}/settings" id="client-settings-form" class="ui-settings-form" hx-post="/clients/${c.id}/settings" hx-swap="outerHTML" data-client-name="${esc(c.name || "")}">` +
-      (error ? `<p class="error" role="alert">${esc(error)}</p>` : "") +
+    /* Billing and Contact are two panels of one form; the Save button in
+       the dialog footer submits it via form="client-settings-form". */
+    const billing =
       textField({ id: "cs-name", label: "Client name", name: "name", value: c.name || "", required: true }) +
-      `<div class="ui-form-row">` +
-      `<div style="max-width:172px">${textField({ id: "cs-rate", label: "Hourly rate", name: "rate", type: "number", value: c.rate ? String(c.rate) : "", min: "0", step: "0.01", prefix: "$", suffix: "/hr" })}</div>` +
-      `<label class="ui-color-control">
-            ${icon("palette")}
-            <span>Color</span>
-            <input type="color" name="color" value="${clientColor(c.color)}" aria-label="Client color">
-          </label>` +
-      `</div>` +
+      `<div class="cd-rate">${textField({ id: "cs-rate", label: "Hourly rate", name: "rate", type: "number", value: c.rate ? String(c.rate) : "", min: "0", step: "0.01", prefix: "$", suffix: "/hr" })}</div>` +
+      `<div>` +
       selectField({ id: "cs-terms", label: "Payment terms", name: "payment_terms", options, value: c.payment_terms || "", className: "terms-select" }) +
       `<p class="terms-desc ui-settings-note">${esc(termsDescription(termsKey(c.payment_terms, globalTerms())))}</p>` +
-      textField({ id: "cs-email", label: "Email", name: "email", type: "email", value: c.email || "" }) +
-      textField({ id: "cs-phone", label: "Phone", name: "phone", type: "tel", value: c.phone || "" }) +
-      textField({ id: "cs-website", label: "Website", name: "website", value: c.website || "", attrs: 'autocapitalize="none" spellcheck="false"' }) +
-      textAreaField({ id: "cs-address", label: "Address", name: "address", value: c.address || "", rows: 3 }) +
-      `<div class="ui-settings-actions">${button({ label: "Cancel", type: "button", variant: "ghost", id: "client-settings-cancel" })}${button({ label: "Save client", type: "submit", variant: "primary" })}</div>` +
+      `</div>` +
+      colorSwatches({ name: "color", label: "Color", value: c.color, options: CLIENT_SWATCHES });
+    const contact =
+      `<div class="ui-settings-form-2col">` +
+      textField({ id: "cs-email", label: "Email", name: "email", type: "email", value: c.email || "", placeholder: "billing@client.example" }) +
+      textField({ id: "cs-phone", label: "Phone", name: "phone", type: "tel", value: c.phone || "", placeholder: "(555) 010-0100" }) +
+      `</div>` +
+      textField({ id: "cs-website", label: "Website", name: "website", value: c.website || "", placeholder: "client.example", attrs: 'autocapitalize="none" spellcheck="false"' }) +
+      textAreaField({ id: "cs-address", label: "Address", name: "address", value: c.address || "", rows: 3, placeholder: "123 Main St\nSuite 200\nSpringfield, IL 62701" });
+    return `<form method="post" action="/clients/${c.id}/settings" id="client-settings-form" class="ui-settings-form" hx-post="/clients/${c.id}/settings" hx-swap="outerHTML" data-client-name="${esc(c.name || "")}">` +
+      (error ? `<p class="error" role="alert">${esc(error)}</p>` : "") +
+      tabPanel({ id: CD_TABS, item: "billing", selected: true, content: billing }) +
+      tabPanel({ id: CD_TABS, item: "contact", selected: false, content: contact }) +
       `</form>`;
   }
 
@@ -315,8 +353,8 @@ export function createManageViews(deps: ManageViewDeps) {
       <div class="settings-dialog ui-dialog" role="dialog" aria-modal="true" aria-labelledby="client-settings-title">
         <div class="settings-dialog-head">
           <div>
-            <h2 class="ui-dialog-title" id="client-settings-title">Client</h2>
-            <p class="ui-settings-note" id="client-settings-sub" hidden>Projects, rate, terms, color, and contact details.</p>
+            <div class="cd-title-row"><span class="cd-title-dot" id="client-settings-dot" hidden></span><h2 class="ui-dialog-title" id="client-settings-title">Client</h2></div>
+            <p class="ui-settings-note" id="client-settings-sub" hidden></p>
           </div>
           ${iconButton({ icon: "close", label: "Close client dialog", id: "client-settings-close", tip: null })}
         </div>
@@ -341,12 +379,14 @@ export function createManageViews(deps: ManageViewDeps) {
         var dlgClose = document.getElementById("client-settings-close");
         var dlgTitle = document.getElementById("client-settings-title");
         var dlgSub = document.getElementById("client-settings-sub");
+        var dlgDot = document.getElementById("client-settings-dot");
         var dlgGen = 0;
         function openClientDialog(key){
           if(!dlgScrim || !dlgBody) return;
           dlgGen++;
           if(dlgTitle) dlgTitle.textContent = "Client";
           if(dlgSub) dlgSub.hidden = true;
+          if(dlgDot) dlgDot.hidden = true;
           dlgBody.innerHTML = '<p class="muted">Loading…</p>';
           dlgScrim.hidden = false; void dlgScrim.offsetWidth; dlgScrim.classList.add("open");
           window.htmx.ajax("GET", "/clients/" + key + "/dialog",
@@ -385,8 +425,18 @@ export function createManageViews(deps: ManageViewDeps) {
           dlgBody.addEventListener("htmx:afterSwap", function(){
             var holder=dlgBody.querySelector("[data-client-name]");
             var nm=holder ? (holder.getAttribute("data-client-name")||"").trim() : "";
-            if(nm && dlgTitle){ dlgTitle.textContent=nm; if(dlgSub) dlgSub.hidden=false; }
-            var f=dlgBody.querySelector("input"); if(f) f.focus();
+            if(nm && dlgTitle) dlgTitle.textContent=nm;
+            var sub=holder ? (holder.getAttribute("data-client-sub")||"") : "";
+            if(dlgSub){ dlgSub.textContent=sub; dlgSub.hidden=!sub; }
+            var col=holder ? holder.getAttribute("data-client-color") : null;
+            if(dlgDot){ dlgDot.hidden=!col; if(col) dlgDot.style.setProperty("--dot", col); }
+            /* A swap can re-render panels (a 422 settings form comes back on
+               Billing): restore the selected tab's panels before focusing, or
+               focus lands on a field that is about to be hidden. */
+            var selTab=dlgBody.querySelector('[data-tabs] [aria-selected="true"]');
+            if(selTab && window.tkSelectTab) window.tkSelectTab(selTab, false);
+            var ins=dlgBody.querySelectorAll("input:not([type=hidden])");
+            for(var i=0;i<ins.length;i++){ if(ins[i].getClientRects().length){ ins[i].focus(); break; } }
           });
           dlgBody.addEventListener("click", function(ev){
             if(ev.target.closest("#client-settings-cancel")) closeClientDialog(true);
@@ -404,11 +454,16 @@ export function createManageViews(deps: ManageViewDeps) {
         document.body.addEventListener("htmx:afterRequest", function(e){
           var cfg=e.detail.requestConfig||{};
           var pi=e.detail.pathInfo||{};
+          /* 422s are swapped in as successful (see beforeSwap): only a 2xx
+             is a save or a delete. */
+          var ok=e.detail.successful && e.detail.xhr && e.detail.xhr.status<300;
           var m=(pi.requestPath||"").match(/\\/clients\\/(\\d+)\\/settings$/);
-          if(m && e.detail.successful && (cfg.verb||"").toLowerCase()==="post"){
+          if(m && ok && (cfg.verb||"").toLowerCase()==="post"){
             if(window.tkSnackbar) window.tkSnackbar("Client settings saved");
             closeClientDialog(false);
           }
+          if(/\\/clients\\/\\d+\\/delete$/.test(pi.requestPath||"") && ok && (cfg.verb||"").toLowerCase()==="post")
+            closeClientDialog(true);
         });
         /* #1344: client rows are focusable; Enter or Space opens them like a button. */
         document.addEventListener("keydown", function(ev){

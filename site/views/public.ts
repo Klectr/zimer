@@ -112,10 +112,12 @@ export function createPublicViews(deps: PublicViewDeps) {
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
   <meta name="robots" content="noindex">
   <title>Invoice ${esc(inv.number)} · Zimer</title>${ogTags("Invoice · Zimer", "View and pay your invoice securely.", origin + tokenPath, origin + "/static/og-image-v3.png")}
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
+  <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   </head>
   <body>
   <main class="page-public-invoice">
@@ -158,11 +160,13 @@ export function createPublicViews(deps: PublicViewDeps) {
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
   <title>Privacy policy · Zimer</title>
   <meta name="description" content="Zimer privacy policy: what we store, where it lives, what we never do with your data, and how to delete your account.">
   <link rel="canonical" href="${origin}/privacy">${ogTags("Privacy policy · Zimer", "Zimer privacy policy: what we store, where it lives, what we never do with your data, and how to delete your account.", origin + "/privacy", origin + "/static/og-image-v3.png")}
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
+  <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   </head>
   <body>
   <main class="page-public page-changelog">
@@ -185,11 +189,13 @@ export function createPublicViews(deps: PublicViewDeps) {
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
   <title>Changelog · Zimer</title>
   <meta name="description" content="What's new in Zimer: release notes, fixes, and product changes.">
   <link rel="canonical" href="${origin}/changelog">${ogTags("Changelog · Zimer", "What's new in Zimer: release notes, fixes, and product changes.", origin + "/changelog", origin + "/static/og-image-v3.png")}
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
+  <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   </head>
   <body>
   <main class="page-public page-changelog">
@@ -211,11 +217,13 @@ export function createPublicViews(deps: PublicViewDeps) {
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
   <title>Terms of service · Zimer</title>
   <meta name="description" content="Zimer terms of service: the $12/month hosted plan with a 14-day free trial, 30-day refunds, and the free-forever self-hosted option.">
   <link rel="canonical" href="${origin}/terms">${ogTags("Terms of service · Zimer", "Zimer terms of service: the $12/month hosted plan with a 14-day free trial, 30-day refunds, and the free-forever self-hosted option.", origin + "/terms", origin + "/static/og-image-v3.png")}
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
+  <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   </head>
   <body>
   <main class="page-public page-changelog">
@@ -229,10 +237,12 @@ export function createPublicViews(deps: PublicViewDeps) {
 
   function loginPage(error?: string): string {
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
   <meta name="robots" content="noindex">
   <title>Log in · Zimer</title>
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
+  <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   </head>
   <body><main class="login">
   ${authCard({
@@ -250,10 +260,12 @@ export function createPublicViews(deps: PublicViewDeps) {
   /* #732: hosted signup + login pages. Same ui auth card as the token login. */
   function authShell(title: string, cardHtml: string): string {
     return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
   <meta name="robots" content="noindex">
   <title>${title} · Zimer</title>
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}">
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}">
+  <link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}">
   <script src="${staticUrl("utm.js")}" defer></script></head>
   <body><main class="login">
   ${cardHtml}

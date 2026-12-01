@@ -11,6 +11,12 @@ export const html = (body: string, status = 200, extra: Record<string, string> =
    HTMX sends HX-Request: true; no-JS clients keep the 302 fallback. */
 export const isHtmx = (req: Request) => req.headers.get("hx-request") === "true";
 
+/** An HX-Trigger header value. Header values must be Latin-1, so every
+ *  non-ASCII character in the JSON (a client named "O’Neil" or "日本 Ltd")
+ *  is written as a \uXXXX escape; htmx's JSON.parse restores it. */
+export const hxTrigger = (events: Record<string, unknown>): string =>
+  JSON.stringify(events).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+
 /* #910: baseline security headers for every response. Attached at the server
    fetch boundary (server.ts) so HTML, JSON, static assets, PDFs, CSVs, and
    redirects are all covered in one place. The CSP allows the app's inline

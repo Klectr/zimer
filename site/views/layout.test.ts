@@ -32,6 +32,10 @@ describe("layout theme override (#884)", () => {
     const { layout } = createLayoutViews(noRunning);
     expect(layout("T", "body")).toContain('<style id="theme-style"></style>');
   });
+  test("the app head is noindex (#1575)", () => {
+    const { layout } = createLayoutViews(noRunning);
+    expect(layout("T", "body")).toContain('<meta name="robots" content="noindex">');
+  });
 });
 
 /** #903: the entry edit dialog shell rides in the layout next to the
@@ -397,5 +401,16 @@ describe("client_day script", () => {
     expect(html).toContain("htmx:configRequest");
     expect(html).toContain("e.detail.parameters['client_day']=day()");
     expect(html).toContain("put(f,'client_day',day())");
+  });
+});
+
+describe("shared control scripts", () => {
+  test("the layout loads controls.js (tabs + color swatches) deferred, after dialog.js", () => {
+    const { layout } = createLayoutViews(noRunning);
+    const page = layout("T", "body");
+    const dialog = page.indexOf("/static/dialog.js");
+    const controls = page.search(/<script src="\/static\/controls\.js(\?v=[0-9a-f]+)?" defer><\/script>/);
+    expect(dialog).toBeGreaterThan(-1);
+    expect(controls).toBeGreaterThan(dialog);
   });
 });

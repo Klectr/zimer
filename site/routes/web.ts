@@ -7,12 +7,12 @@ import { entryDay, entryZone, hmOf, onWallDays, validTz, wallDayParam, wallParts
 import { INVOICE_ZONE } from "../lib/domain.ts";
 import { join, normalize, sep } from "node:path";
 import type { Database, Statement } from "bun:sqlite";
-import { addDays, clientColor, clientDay, csvCell, entryIsLocked, isPaymentTermsKey, round2, termsDays, termsKey, todayStr, utcWeekday, validYmd } from "../lib/format.ts";
+import { addDays, clientColor, clientDay, csvCell, entryIsLocked, isPaymentTermsKey, round2, termsDays, termsKey, todayStr, validYmd } from "../lib/format.ts";
 import type { Entry, Invoice, InvoiceItem } from "../lib/types.ts";
 import type { ClientSel } from "../views/manage.ts"; /* #367 */
 import type { PdfInvoice } from "../pdf.ts";
 import { getMeta, setMeta } from "../db.ts";
-import { clientIp, originMatches, secureCookieAttr } from "../lib/http.ts";
+import { clientIp, hxTrigger, originMatches, secureCookieAttr } from "../lib/http.ts";
 import { createRateLimiter } from "../lib/ratelimit.ts";
 import { loadChangelog } from "../lib/changelog.ts"; /* #303 */
 import { licenseTerms } from "../lib/license-terms.ts"; /* #341 */
@@ -23,6 +23,7 @@ import { findTenantByPublicToken } from "../lib/tenants.ts"; /* #741 */
 import { countProofs, deleteProof, getProof, insertProof, listProofs, sanitizeFilename, validateProofFile, PROOF_MAX_BYTES, PROOF_MAX_PER_INVOICE } from "../lib/payment_proofs.ts"; /* #956 */
 import { servedVersion, staticUrl } from "../lib/static-assets.ts"; /* #993 */
 import { billableFromForm, endAfterStart, entryFormTimes, entryLinkable, existingClientId, existingProjectId, normalizeEntryTimestamp, nonNegativeRate, stopEndTime, validDayBounds } from "./api.ts"; /* #1434, #1442, #1450, #1452, #1462, #1464, #1516 */
+import { OVERLAP_MESSAGE, overlappingEntry, timesChanged } from "../lib/overlap.ts"; /* #1581 */
 import { textField } from "../ui/field.ts";
 import { card } from "../ui/card.ts";
 import { settingsDataList, settingsDataRow, settingsSection } from "../ui/settings-section.ts";
@@ -47,9 +48,9 @@ export interface WebTenant {
   timerPartial: () => string;
   todayPartial: (from?: string, to?: string, wall?: WallDay) => string;
   todayStatsPartial: (from?: string, to?: string, weekFrom?: string, weekTo?: string, wall?: WallDay) => string;
-  weekInner: (weekStr?: string, tz?: string) => string;
-  weekStrip: (weekStr?: string, tz?: string) => string;
-  calendarPage: (week?: string) => string;
+  calendarPage: (q?: { view?: string; day?: string; week?: string }) => string;
+  calDays: (from?: string, n?: string, tz?: string) => string | null; /* #1579 */
+  calWeek: (week?: string, tz?: string) => string; /* #1579 */
   editPage: (id: number) => string | null;
   editEntryDialog: (id: number) => string | null; /* #903 */
   managePage: () => string;
@@ -91,9 +92,11 @@ export interface WebTenant {
 /** #912: the CSRF rejection page — minimal public chrome, no app nav leaked. */
 function csrfBlockedPage(): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#08090a">
+  <meta name="robots" content="noindex">
   <title>Request blocked · Zimer</title>
   <link rel="stylesheet" href="${staticUrl("style.css")}">
-  <link rel="icon" type="image/svg+xml" href="${staticUrl("logo.svg")}"></head>
+  <link rel="icon" type="image/png" sizes="32x32" href="${staticUrl("favicon-32.png")}"><link rel="apple-touch-icon" href="${staticUrl("alien-180.png")}"></head>
   <body><main class="login">
   ${card({ content: `<h1 class="ui-page-title" style="margin-top:0">Request blocked</h1>
   <p class="muted">This action was refused because it didn't come from the app itself. If you reached this page from inside Zimer, please try again.</p>` })}
@@ -161,6 +164,13 @@ export function createWebRouter(deps: WebDeps) {
     inactiveAuthedUser, /* #736 */
     dataDir, tenantById, /* #741 */
   } = deps;
+  /** #1581: 409 for a time that lands on another entry — a toast for htmx
+      callers (the timer's edit dialog), the plain message otherwise (the
+      calendar reads it into its dialog). */
+  const overlapResponse = (req: Request) => new Response(OVERLAP_MESSAGE, {
+    status: 409,
+    headers: isHtmx(req) ? { "HX-Trigger": hxTrigger({ "tk-toast": OVERLAP_MESSAGE }) } : {},
+  });
 
   /* #308: rate limits for the public surface — in-memory, per client IP.
      A page view pulls ~4 subrequests (html, css, logo). */
@@ -484,7 +494,7 @@ export function createWebRouter(deps: WebDeps) {
           const {
             db, dbPath, qRunning, qOne, qRange, qInvoice, qInvoices,
             notFoundPage, errorPage,
-            dashboardPage, timerPartial, todayPartial, todayStatsPartial, weekInner, weekStrip,
+            dashboardPage, timerPartial, todayPartial, todayStatsPartial, calDays, calWeek,
             calendarPage, editPage, editEntryDialog, managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, invoicesPage, invoiceNewPage, invoiceListRegion,
             defaultNewInvParams, invoiceStep2, invoiceDetailBody, invoiceListOob, invoiceDoc, publicInvoicePage,
             getInvoice, invoiceTotals,
@@ -511,14 +521,14 @@ export function createWebRouter(deps: WebDeps) {
 
           if (path === "/" && method === "GET") return html(dashboardPage());
           if (path === "/partial/timer" && method === "GET") return html(timerPartial());
-          /* #572: ?strip=1 fills one recycled carousel strip with a single
-             week's inner HTML; without it the full three-week window renders. */
-          if (path === "/partial/week" && method === "GET") {
-            const w = new URL(req.url).searchParams.get("week") || undefined;
-            const tz = new URL(req.url).searchParams.get("tz") || undefined;
-            const strip = new URL(req.url).searchParams.get("strip");
-            return html(strip ? weekStrip(w || undefined, tz || undefined) : weekInner(w || undefined, tz || undefined));
+          /* #1579: a chunk of the Day timeline (?from=YYYY-MM-DD&n=days) and
+             one Week (?week=), both in the client's zone (?tz=, #256). */
+          if (path === "/partial/cal/days" && method === "GET") {
+            const frag = calDays(url.searchParams.get("from") || undefined, url.searchParams.get("n") || undefined, url.searchParams.get("tz") || undefined);
+            return frag === null ? new Response("from must be a date and n 1–31", { status: 400 }) : html(frag);
           }
+          if (path === "/partial/cal/week" && method === "GET")
+            return html(calWeek(url.searchParams.get("week") || undefined, url.searchParams.get("tz") || undefined));
           /* #255: the client passes its own day bounds as UTC instants
              (?from=&to=, from client-local midnight); validate strictly,
              fall back to the server's day. */
@@ -579,15 +589,12 @@ export function createWebRouter(deps: WebDeps) {
             return html(timerPartial(), 200, { "HX-Trigger": "timer-updated, timer-stopped" });
           }
           if (path === "/calendar" && method === "GET") {
-            /* #572: day mode is gone; old ?day= links redirect to the
-               containing week. Invalid values fall back to this week. */
-            const dp = validYmd(url.searchParams.get("day")); /* #1501 */
-            if (dp) {
-              const [y, m, d] = dp.split("-").map(Number);
-              const sun = addDays(dp, -utcWeekday(y, m, d));
-              return new Response(null, { status: 302, headers: { Location: `/calendar?week=${sun}` } });
-            }
-            return html(calendarPage(url.searchParams.get("week") || undefined));
+            /* #1579: Day (the timeline, default; ?day= opens on that day) or
+               ?view=week. An old ?week= link (#572) opens that week. */
+            const sp = url.searchParams;
+            const week = sp.get("week") || undefined;
+            const view = sp.get("view") === "week" || (week && !sp.get("view")) ? "week" : "day";
+            return html(calendarPage({ view, day: sp.get("day") || undefined, week }));
           }
 
           if (path === "/entries" && method === "POST") {
@@ -618,6 +625,10 @@ export function createWebRouter(deps: WebDeps) {
                  AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-10 seconds')`
             ).get(pid, desc, startIso, endIso) as { id: number } | null;
             if (dupe) return json({ ok: true, id: dupe.id }, 200);
+            /* #1581: entries never overlap — after the duplicate guard, so a
+               double-tapped save still returns the first entry. */
+            if (overlappingEntry(db, startIso, endIso))
+              return overlapResponse(req);
             const ins = db.query("INSERT INTO time_entries (project_id, description, start_time, end_time, billable, tz) VALUES (?, ?, ?, ?, ?, ?)")
               .run(pid, desc, startIso, endIso, billableFromForm(form, 1), times.zone);
             return json({ ok: true, id: Number(ins.lastInsertRowid) }, 201);
@@ -663,6 +674,10 @@ export function createWebRouter(deps: WebDeps) {
             return new Response("start_time/end_time must be a valid timestamp with a timezone offset", { status: 400 });
           if (!endAfterStart(startIso, endIso))
             return new Response("end_time must be after start_time", { status: 400 });
+          /* #1581: a move that lands on another entry is refused; an edit
+             that keeps the times never is (old overlaps stay editable). */
+          if (timesChanged(cur, startIso, endIso) && overlappingEntry(db, startIso, endIso, id))
+            return overlapResponse(req);
           db.query("UPDATE time_entries SET description = ?, project_id = ?, start_time = ?, end_time = ?, billable = ?, tz = COALESCE(?, tz) WHERE id = ?")
             .run(
               String(form.get("description") || ""),
@@ -1021,7 +1036,8 @@ export function createWebRouter(deps: WebDeps) {
         }
         m = path.match(/^\/clients\/(\d+)\/delete$/);
         if (m && method === "POST") {
-          if (!db.query("SELECT id FROM clients WHERE id = ?").get(Number(m[1])))
+          const doomed = db.query("SELECT id, name FROM clients WHERE id = ?").get(Number(m[1])) as { id: number; name: string } | null;
+          if (!doomed)
             return new Response("Client not found.", { status: 404, headers: { "HX-Trigger": JSON.stringify({ "tk-toast": "That client no longer exists" }) } });
           /* FK actions in the schema are not enforced (no PRAGMA foreign_keys):
              null these out explicitly so nothing dangles. */
@@ -1030,6 +1046,11 @@ export function createWebRouter(deps: WebDeps) {
             db.query("UPDATE invoices SET client_id = NULL WHERE client_id = ?").run(Number(m[1]));
             db.query("DELETE FROM clients WHERE id = ?").run(Number(m[1]));
           })();
+          /* HTMX (the client dialog): no reload — the client table and counts
+             swap out of band, the toast names the client, and the page closes
+             the dialog on success. */
+          if (isHtmx(req))
+            return html(manageListsOob(), 200, { "HX-Trigger": hxTrigger({ "tk-toast": `${doomed.name} deleted` }) });
           /* #367: plain POST — the selection is gone, so land on the bare list. */
           return new Response(null, { status: 302, headers: { Location: "/manage" } });
         }

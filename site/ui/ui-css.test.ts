@@ -4,7 +4,9 @@ import { join } from "node:path";
 
 const css = readFileSync(join(import.meta.dir, "../static/style.css"), "utf8");
 
-const INLINE_SET_VARS = ["--cal-hour", "--dot", "--entry"];
+/* set inline or by a page script: --hour on timeline lanes, the week
+   grid's fitted heights (#1579) */
+const INLINE_SET_VARS = ["--dot", "--entry", "--hour", "--day-h", "--early-h", "--late-h"];
 
 describe("legacy snapshot compat", () => {
   test("the sheet table rules keep their .md-table aliases for frozen snapshots (#301)", () => {
@@ -77,56 +79,9 @@ describe("today column and card (#1271)", () => {
       expect(rule).not.toContain("border");
       expect(rule).not.toContain("--color-primary");
     }
-    const vizName = css.match(/\.ui-viz-day-head\.is-today \.ui-viz-day-name \{[^}]*\}/);
-    expect(vizName).not.toBeNull();
-    expect(vizName![0]).toContain("font-weight: var(--font-weight-strong)");
-    const dayName = css.match(/\.ui-day\.is-today \.ui-day-name \{[^}]*\}/);
-    expect(dayName).not.toBeNull();
-    expect(dayName![0]).toContain("font-weight: var(--font-weight-strong)");
-  });
-});
-
-describe("viz day header gutter (#1219)", () => {
-  test("the header inner carries the column body's inset, so a day's total is separated from the next day's label and aligns with the blocks below", () => {
-    const inner = css.match(/\.ui-viz-day-inner \{[^}]*\}/);
-    expect(inner).not.toBeNull();
-    expect(inner![0]).toContain("padding-inline: var(--spacing-xxs)");
-    expect(inner![0]).toContain("box-sizing: border-box");
-  });
-});
-
-describe("viz hour labels never clip (#1302)", () => {
-  test("the viz carries half a label height of block padding, so the last hour label clears the bottom scroll edge", () => {
-    const viz = css.match(/\.ui-viz \{[^}]*\}/);
-    expect(viz).not.toBeNull();
-    expect(viz![0]).toContain(
-      "padding-block: calc(var(--font-size-sm) * var(--line-height-sm) / 2)",
-    );
-    const hour = css.match(/\.ui-viz-hour \{[^}]*\}/);
-    expect(hour).not.toBeNull();
-    expect(hour![0]).toContain("line-height: var(--line-height-sm)");
-  });
-
-  test("the hour gutter fits the widest label (5 code-font glyphs at 12px plus the right offset)", () => {
-    const viz = css.match(/\.ui-viz \{[^}]*\}/);
-    expect(viz).not.toBeNull();
-    expect(viz![0]).toContain("grid-template-columns: 52px repeat(7, 1fr)");
-    const hour = css.match(/\.ui-viz-hour \{[^}]*\}/);
-    expect(hour).not.toBeNull();
-    expect(hour![0]).toContain("right: var(--spacing-xs)");
-    expect(hour![0]).toContain("white-space: nowrap");
-  });
-});
-
-describe("viz block title wrap (#1219)", () => {
-  test("tall blocks wrap the title to two lines; the base title stays one-line ellipsis", () => {
-    const tall = css.match(/\.ui-viz-block\.is-tall \.ui-viz-block-title \{[^}]*\}/);
-    expect(tall).not.toBeNull();
-    expect(tall![0]).toContain("-webkit-line-clamp: 2");
-    expect(tall![0]).toContain("white-space: normal");
-    const base = css.match(/\.ui-viz-block-title \{[^}]*\}/);
-    expect(base).not.toBeNull();
-    expect(base![0]).toContain("white-space: nowrap");
+    /* #1579: the timeline's and the week's today labels go bold */
+    expect(css).toContain(".tl-day.is-today .tl-day-name { font-weight: var(--font-weight-strong); }");
+    expect(css).toContain(".wk-col.is-today .wk-label-day { font-weight: var(--font-weight-strong); }");
   });
 });
 
@@ -278,10 +233,7 @@ describe("type-scale weights and sizes (#1215 slice)", () => {
       [/\.ui-landing-title \{[^}]*font-size: [^}]*\}/, "var(--font-size-heading-2)"],
       [/\.tiny \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
       [/\.skip-link \{[^}]*font-size: [^}]*\}/, "var(--font-size)"],
-      [/\.cal-supporting \.week-clients \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
       [/\.ui-mobile-nav \.ui-navitem \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
-      [/\.cal-supporting \.week-nav h1 \{[^}]*font-size: [^}]*\}/, "var(--font-size-xl)"],
-      [/\.cal-supporting \.cal-summary \.cal-summary-total \{[^}]*font-size: [^}]*\}/, "var(--font-size-xl)"],
       [/\.share-url-wrap\[data-tip\]::after \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
       [/\.nav-drawer-head \{[^}]*font-size: [^}]*\}/, "var(--font-size)"],
       [/\.nav-drawer-row \{[^}]*font-size: [^}]*\}/, "var(--font-size)"],
@@ -303,11 +255,8 @@ describe("type-scale weights and sizes (#1215 slice)", () => {
     }
   });
 
-  test("chart text is on the type scale; the cal-hint keeps its compact size (#945)", () => {
+  test("chart text is on the type scale", () => {
     expect(css).not.toContain("font-size: 0.625rem");
-    expect(css).toContain(".cal-supporting .cal-hint { font-size: 0.6875rem");
-    expect(css).toContain(".cal-supporting .cal-hint { margin: 0; font-size: 0.6875rem");
-    expect(css).not.toContain(".cal-supporting .week-clients { gap: 4px 12px; font-size: 0.8125rem");
     expect(css).toContain(".ui-landing-title { font-size: var(--font-size-heading-2);");
   });
 });
@@ -318,7 +267,7 @@ describe("type-scale weights and sizes (#1215 slice)", () => {
 
 /** #1211: on phones, fixed-viewport pages (timer, Zinvoices) scroll the
  *  document rather than a short inner region under pinned chrome; the
- *  calendar keeps its fixed strip height for the week carousel. */
+ *  calendar keeps a fixed panel height of its own (#1579). */
 describe("phones scroll the page, not an inner region (#1211, #1219)", () => {
   const compact = () => css.split("@media").find((b) => b.startsWith(" (max-width: 599px)") && b.includes("#1211"));
   test("the compact block releases app-fixed on every fixed page", () => {
@@ -331,10 +280,9 @@ describe("phones scroll the page, not an inner region (#1211, #1219)", () => {
   test("no inner scroll region is left to release", () => {
     expect(css).not.toContain(".scroll-region");
   });
-  test("calendar strips size to their week; neighbours collapse at rest, open while panning", () => {
-    expect(compact()!).toContain("body.app-fixed .cal-track { height: auto; align-items: flex-start; }");
-    expect(compact()!).toContain("body.app-fixed .cal-track:not(.is-panning) > .cal-strip:not(:nth-child(2)) { height: 0; overflow: hidden; }");
-    expect(compact()!).toMatch(/body\.app-fixed \.cal-strip > \.ui-week \{[^}]*overflow: visible/);
+  /* #1579: on phones the calendar keeps a fixed panel height of its own */
+  test("the calendar panel holds a fixed height when the page scrolls", () => {
+    expect(css).toContain("@media (max-width: 599px) { .cal-panel { flex: none; height: 70dvh; } }");
   });
 });
 
@@ -381,11 +329,6 @@ describe("tablet-width overflow fixes", () => {
   test("stat strip notes wrap under the number instead of running into the next cell", () => {
     expect(css).toMatch(/\.ui-stat-cell-value \{ display: flex; flex-wrap: wrap;/);
   });
-  test("the folded empty-days row bleeds its hover with a shadow, not negative margins", () => {
-    const rule = css.match(/\.ui-agenda-gap-head \{[^}]*\}/)![0];
-    expect(rule).not.toContain("margin: 0 calc(-1");
-    expect(css).toContain(".ui-agenda-gap-head:hover { background: var(--color-fill-tertiary); box-shadow: 0 0 0 var(--spacing-xs) var(--color-fill-tertiary); }");
-  });
 });
 
 /** The list's dates live on the status chip (no Issued/Due columns): the
@@ -395,5 +338,24 @@ describe("Zinvoice status-chip dates", () => {
     expect(css).toContain(".inv-table-card .table-wrap { overflow: visible; }");
     expect(css).toContain(".inv-status-chip:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }");
     expect(css).toMatch(/@media \(hover: none\) \{\s*\.inv-status-note \{ display: block;/);
+  });
+});
+
+/* Scrollbars: Chrome and Safari draw the tonal ::-webkit-scrollbar thumb.
+   The standard scrollbar-width/-color must stay scoped to browsers without
+   ::-webkit-scrollbar (Firefox): set globally, they make Chrome and Safari
+   ignore the custom thumb, and Safari (no scrollbar-color) falls back to its
+   default gray track-and-thumb bar. */
+describe("scrollbars", () => {
+  const css = require("node:fs").readFileSync(require("node:path").join(import.meta.dir, "../static/style.css"), "utf8") as string;
+  test("standard scrollbar properties appear only inside the Firefox-only @supports block", () => {
+    const block = "@supports not selector(::-webkit-scrollbar) {\n  * { scrollbar-width: thin; scrollbar-color: var(--color-fill) transparent; }\n}";
+    expect(css).toContain(block);
+    const outside = css.replace(block, "").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(outside).not.toMatch(/scrollbar-(width|color)\s*:/);
+  });
+  test("the webkit thumb is the tonal fill on a transparent track", () => {
+    expect(css).toContain("::-webkit-scrollbar-track { background: transparent; }");
+    expect(css).toMatch(/::-webkit-scrollbar-thumb \{\n  background-color: var\(--color-fill\);/);
   });
 });

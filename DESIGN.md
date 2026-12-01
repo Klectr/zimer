@@ -84,8 +84,8 @@ Spacing follows the 4px scale (4 / 8 / 12 / 16 / 20 / 24 / 32) for gaps, padding
 - Forms sit at the top of a list, never below it.
 - Less-used functions hide one layer down; editing hides one layer below that (progressive disclosure).
 - Every surface is designed for mobile as its own pattern when the desktop pattern doesn't fit — never a shrunken desktop popover.
-- No horizontal scrolling, ever. Layouts fit their container or change pattern.
-- Calendar: week grid at content widths of 1024px and up (max 4 entries per day, the rest behind a “+N more” row); agenda list below 1024px. A day header is one line — date left, total right, never wrapping. The drag visualizer keeps its interactions at grid widths: drag a block to move it, drag its top/bottom handles to resize, 15-minute snap, totals update live.
+- No horizontal scrolling. Layouts fit their container or change pattern. The one exception is the calendar's Day timeline, a single strip that scrolls sideways through days; the page itself never scrolls sideways.
+- Calendar: two views behind a Day | Week toggle, Day by default. **Day** is one horizontal timeline, sun-up (6 AM) to sundown (8 PM) per day, loading days at either edge as it scrolls; the night between two days folds to a narrow tinted band that opens on click. **Week** is seven vertical columns, each a calendar day midnight to midnight, with 12 AM–6 AM and 8 PM–12 AM folded into bands at the top and foot; the grid fits the height it has. Stats live behind a header button and popover, not beside the grid. Entries never overlap: a drag stops at a neighbour or settles in the nearest gap that fits. Drag to create, drag to move (across day, night and days), drag an edge to resize, 15-minute snap; hover shows the slot.
 - Prefer icon buttons with tooltips (the app's own Tooltip component) over labeled buttons, except where a labeled control is kept for findability.
 
 ## Elevation & Depth
@@ -94,7 +94,7 @@ Borders first, shadows last, exactly as LobeHub: translucent 1px borders are the
 
 ## Motion
 
-Motion clarifies change; it is never decoration. 100–200ms for state changes and popovers, up to ~300ms for overlays and modals, physical easing. Honor `prefers-reduced-motion` by dropping nonessential animation. No looping or attention-grabbing animation.
+Motion clarifies change; it is never decoration. 100–200ms for state changes and popovers, up to ~300ms for overlays and modals, physical easing. Honor `prefers-reduced-motion` by dropping nonessential animation. No looping or attention-grabbing animation — with one exception: the running entry card's sheen (see Entry cards). It is slow (one pass every ~2.4s), low-contrast, loops seamlessly, and stops under `prefers-reduced-motion`.
 
 ## Shapes
 
@@ -109,6 +109,23 @@ Use Zimer's existing shared components and server templates; don't hand-roll a n
 - Control heights: 28 / 36 / 40. Default 36.
 - Disabled uses `colorTextQuaternary` + not-allowed cursor. Every interactive element shows a visible `:focus-visible` ring.
 - HTMX states are design states: the `htmx-request` class drives loading buttons; toasts arrive as out-of-band swaps and confirm outcomes by name.
+
+### Entry cards
+
+A calendar entry card says several things at once, so each visual channel carries exactly one meaning and states combine without colliding.
+
+| Channel | Meaning |
+|---|---|
+| Hue | The client — never a status. Clients pick a preset (Orange, Amber, Green, Blue, Violet, Pink, Red) or a custom color. |
+| Fill strength | Billing state. **Tinted**: billable, not yet Zinvoiced. **Faded**: on a Zinvoice — locked, it can't be dragged. **Hollow** (surface fill, border only): non-billable — counted, never Zinvoiced. |
+| Motion | **Running**: a slow sheen sweeps the card while its Zimer runs. |
+| Dashed edge | Structure. **One dashed edge**: the entry continues past sundown or sun-up into the next section. **All-dashed pumpkin border** on a pumpkin tint: a draft being drawn, not saved yet. |
+
+- Cards are opaque. Tints mix the client color into the container surface — `color-mix(in srgb, <client> 18%, var(--color-bg-container))` — never into transparency, so grid lines, the hover slot, and night shading never show through. Faded is 7% with a `colorBorder` edge and `colorTextSecondary` text; hover deepens the tint to 26%; the border is the client at 50%.
+- No colored accent bar: the card's hue lives in its fill and 1px border (see Do's and Don'ts).
+- Never put a status hue (success green, error red) on a card. Running is shown by motion, not color — a green "running" card is indistinguishable from a green client.
+- States combine by channel: a running non-billable entry is hollow with the sheen; a Zinvoiced entry that runs into the night is faded with a dashed edge.
+- State is never color alone: each card's accessible name ends with its state ("Zinvoiced", "Non-billable", "Running"), and the calendar offers a Key that explains every channel.
 
 ## Voice & Content
 

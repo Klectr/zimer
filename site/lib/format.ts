@@ -43,6 +43,18 @@ export function clientColor(v: unknown): string {
   return /^#[0-9a-f]{6}$/i.test(c) ? c : "#fb923c";
 }
 
+/** Preset client colors offered as swatches in the client dialog. Client
+ *  colors are user data (any #rrggbb is valid), not theme tokens. */
+export const CLIENT_SWATCHES: { value: string; label: string }[] = [
+  { value: "#fb923c", label: "Orange" },
+  { value: "#fbbf24", label: "Amber" },
+  { value: "#34d399", label: "Green" },
+  { value: "#60a5fa", label: "Blue" },
+  { value: "#a78bfa", label: "Violet" },
+  { value: "#f472b6", label: "Pink" },
+  { value: "#f87171", label: "Red" },
+];
+
 /** Milestone 10: quote a CSV cell when it contains a comma, quote, or newline.
  * #914: a cell whose first non-whitespace char is =, +, - or @ executes as a
  * formula when the CSV is opened in Excel/Sheets. Prefix it with a single

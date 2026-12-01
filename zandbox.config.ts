@@ -14,10 +14,14 @@ import { publicPagesStories } from "./stories/public-pages.stories";
 import { indicatorStories } from "./stories/indicators.stories";
 import { shareLineStories } from "./stories/share-line.stories";
 import { timeBreakdownStories } from "./stories/time-breakdown.stories";
-import { calendarStories } from "./stories/calendar.stories";
+import { entryCardStories } from "./stories/entry-card.stories";
+import { segmentedStories } from "./stories/segmented.stories";
 import { feedbackStories } from "./stories/feedback.stories";
 import { formsStories } from "./stories/forms.stories";
 import { surfacesStories } from "./stories/surfaces.stories";
+import { tabsStories } from "./stories/tabs.stories";
+import { colorSwatchesStories } from "./stories/color-swatches.stories";
+import { listStories } from "./stories/list.stories";
 
 const config: ZandboxConfig = {
   name: "Zandbox",
@@ -36,10 +40,14 @@ const config: ZandboxConfig = {
     ...indicatorStories,
     ...shareLineStories,
     ...timeBreakdownStories,
-    ...calendarStories,
+    ...entryCardStories,
+    ...segmentedStories,
     ...feedbackStories,
     ...formsStories,
     ...surfacesStories,
+    ...tabsStories,
+    ...colorSwatchesStories,
+    ...listStories,
     ...tokenStories,
   ],
   assets: {
