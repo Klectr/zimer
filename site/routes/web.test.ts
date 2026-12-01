@@ -1703,10 +1703,22 @@ describe("entry create idempotency (#930)", () => {
     expect(rows.c).toBe(1);
   });
 
-  test("distinct entries still create separately", async () => {
+  /* #1581: a distinct entry at the same time is no duplicate — the dedupe
+     guard lets it through, and the overlap check then refuses it (409, not
+     the dedupe's 200). */
+  test("distinct entries are not deduped (same time: refused as an overlap)", async () => {
     const { db, handleWeb } = setup();
     await postEntry(handleWeb, fields);
     const r = await postEntry(handleWeb, { ...fields, description: "different" });
+    expect(r!.status).toBe(409);
+    const rows = db.query("SELECT COUNT(*) c FROM time_entries").get() as any;
+    expect(rows.c).toBe(1);
+  });
+
+  test("distinct entries at different times still create separately", async () => {
+    const { db, handleWeb } = setup();
+    await postEntry(handleWeb, fields);
+    const r = await postEntry(handleWeb, { ...fields, description: "different", start_time: "2026-10-08T10:00:00Z", end_time: "2026-10-08T11:00:00Z" });
     expect(r!.status).toBe(201);
     const rows = db.query("SELECT COUNT(*) c FROM time_entries").get() as any;
     expect(rows.c).toBe(2);
@@ -1716,9 +1728,9 @@ describe("entry create idempotency (#930)", () => {
     const { db, handleWeb } = setup();
     db.query("INSERT INTO time_entries (description, start_time, end_time, created_at) VALUES ('', '2026-10-08T09:00:00.000Z', '2026-10-08T10:00:00.000Z', '2026-10-08T08:00:00.000Z')").run();
     const r = await postEntry(handleWeb, fields);
-    expect(r!.status).toBe(201);
+    expect(r!.status).toBe(409); /* not the dedupe's 200 — and it would overlap (#1581) */
     const rows = db.query("SELECT COUNT(*) c FROM time_entries").get() as any;
-    expect(rows.c).toBe(2);
+    expect(rows.c).toBe(1);
   });
 });
 
