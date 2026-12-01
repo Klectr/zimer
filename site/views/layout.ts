@@ -102,7 +102,7 @@ export function trialBannerHtml(opts: {
   })();</script>`;
 }
 
-export function createLayoutViews(qRunning: Statement, themeCss?: () => string, trialBanner?: () => string, posthogHead?: () => string, demoRow?: () => string) {
+export function createLayoutViews(qRunning: Statement, themeCss?: () => string, trialBanner?: () => string, posthogHead?: () => string, demoRow?: () => string, appearance?: () => string) {
   /* #884: per-user accent theme — the override lands after style.css so it
      wins over the :root defaults. Always rendered (with the default theme's
      values when unset) so a theme POST can live-swap it via OOB by id. */
@@ -128,8 +128,11 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
     /* #928: render the PostHog snippet once; the analytics.js helper only
        loads when the snippet is present. */
     const phHead = posthogHead ? posthogHead() : "";
+    /* light mode: the Appearance setting rides on the html element so the first paint
+       is already in the right scheme ("system" follows the OS). */
+    const scheme = appearance ? appearance() : "dark";
     return `<!DOCTYPE html>
-  <html lang="en">
+  <html lang="en" data-scheme="${esc(scheme)}">
   <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -286,6 +289,10 @@ function appNavDrawer(demoRowHtml: string = ""): string {
     element, so it bubbles here even when the form is replaced. */
 function toastTrigger(): string {
   return `<script>(function(){
+    document.body.addEventListener('tk-scheme',function(e){
+      var v=e.detail&&e.detail.value;
+      if(v==='system'||v==='light'||v==='dark') document.documentElement.setAttribute('data-scheme',v);
+    });
     document.body.addEventListener('tk-toast',function(e){
       var msg=e.detail&&e.detail.value;
       if(typeof msg==='string'&&msg&&window.tkSnackbar) window.tkSnackbar(msg);

@@ -23,7 +23,7 @@ import { captureException } from "./lib/error-tracking.ts"; /* #1023 */
 import { createDb, getMeta, type DbBundle } from "./db.ts";
 import { resourcePath } from "./lib/paths.ts"; /* #519 */
 import { createRevenue } from "./lib/revenue.ts";
-import { themeCss, themeKey } from "./lib/theme.ts"; /* #884 */
+import { appearanceKey, themeCss, themeKey } from "./lib/theme.ts"; /* #884, light mode */
 import { workspaceEmpty, demoIds, seedDemoData, removeDemoData, demoBanner, demoDrawerRow } from "./lib/demo.ts";
 import { createDomain, dayTargetSecs } from "./lib/domain.ts";
 import { createLayoutViews, trialBannerHtml, posthogSnippet } from "./views/layout.ts";
@@ -107,7 +107,9 @@ function buildTenantTree(bundle: DbBundle, dbPath: string): WebTenant & ApiTenan
     },
     /* #949: the demo card's drawer row — on compact screens the in-content
        demo banners hide and the load/remove action lives in the drawer. */
-    () => demoDrawerRow(db));
+    () => demoDrawerRow(db),
+    /* light mode: the per-database Appearance setting (system by default). */
+    () => appearanceKey(getMeta(db, "appearance")));
 
   const {
     getInvoice, invoiceTotals, nextInvoiceNumber, stripeLinkFor,
@@ -124,7 +126,7 @@ function buildTenantTree(bundle: DbBundle, dbPath: string): WebTenant & ApiTenan
     db, qOne, qRange, entrySelect: ENTRY_SELECT, layout, projectOptionRows, weekTargetBar,
     dayTargetSecs: () => dayTargetSecs(db), /* #908 */
   });
-  const { managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml } =
+  const { managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml } =
     createManageViews({ db, layout, unbilledByClient, isOverdue });
   const {
     invoicesPage, defaultNewInvParams, invoiceNewPage, invoiceStep2, invoiceSheet,
@@ -159,7 +161,7 @@ function buildTenantTree(bundle: DbBundle, dbPath: string): WebTenant & ApiTenan
     notFoundPage, errorPage,
     dashboardPage, timerPartial, todayPartial, todayStatsPartial, calDays, calWeek,
     calendarPage, editPage, editEntryDialog,
-    managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml,
+    managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml,
     invoicesPage, invoiceNewPage, defaultNewInvParams, invoiceStep2, invoiceDetailBody, invoiceListOob, invoiceListRegion, invoiceDoc, publicInvoicePage,
     getInvoice, invoiceTotals,
     nextInvoiceNumber, stripeLinkFor, unbilledEntries,
