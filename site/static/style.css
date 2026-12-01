@@ -275,7 +275,8 @@ textarea.ui-input { height: auto; padding: var(--spacing-xs) var(--spacing-sm); 
   padding: var(--spacing) var(--spacing-sm); background: var(--color-fill-quaternary);
   border-right: 1px solid var(--color-border-secondary); box-sizing: border-box;
 }
-.ui-side .ui-logo { padding: 0 var(--spacing-xs) var(--spacing-sm); }
+.ui-side-head { position: relative; display: flex; align-items: center; min-height: var(--control-height); margin-bottom: var(--spacing-sm); }
+.ui-side .ui-logo { padding: 0 var(--spacing-xs); }
 .ui-navitem {
   display: flex; align-items: center; gap: var(--spacing-xs);
   padding: var(--spacing-xs) var(--spacing-sm); border-radius: var(--radius);
@@ -298,18 +299,27 @@ textarea.ui-input { height: auto; padding: var(--spacing-xs) var(--spacing-sm); 
 .ui-side .ui-logo { overflow: hidden; white-space: nowrap; transition: gap var(--motion-duration-short4) var(--motion-easing-standard); }
 .ui-side .ui-logo-word, .ui-side .ui-navitem > span { min-width: 0; overflow: hidden; white-space: nowrap; transition: opacity var(--motion-duration-short3) var(--motion-easing-standard); }
 .ui-side .ui-navitem { position: relative; transition: background-color 0.15s ease, color 0.15s ease, gap var(--motion-duration-short4) var(--motion-easing-standard); }
-.ui-side-toggle { margin-top: auto; width: 100%; border: 0; background: transparent; font: inherit; cursor: pointer; text-align: left; }
-.ui-side-toggle + .ui-side-foot { margin-top: var(--spacing-xs); }
 .nav-rail .ui-side, .ui-side.is-rail { width: 68px; }
 :is(.nav-rail .ui-side, .ui-side.is-rail) :is(.ui-logo, .ui-navitem) { gap: 0; }
 :is(.nav-rail .ui-side, .ui-side.is-rail) :is(.ui-logo-word, .ui-navitem > span) { opacity: 0; }
-/* the footer's icon button is as wide as a nav row, so its icon shares the rail's centre line in both states */
-.ui-side-foot .ui-icon-btn { width: calc(var(--spacing-sm) * 2 + 18px); }
+/* the header toggle and the footer's icon button are as wide as a nav row,
+   so their icons share the rail's centre line in both states. The toggle
+   is pinned to the header's right edge, so it rides the width animation
+   into the rail, where it lands exactly over the logo mark. */
+.ui-side-foot .ui-icon-btn, .ui-side-toggle { width: calc(var(--spacing-sm) * 2 + 18px); }
+.ui-side-head .ui-side-toggle[data-tip] { position: absolute; right: 0; top: 0; transition: opacity var(--motion-duration-short3) var(--motion-easing-standard), background-color 0.15s ease, color 0.15s ease; }
+.ui-side .ui-logo-mark { transition: opacity var(--motion-duration-short3) var(--motion-easing-standard); }
+:is(.nav-rail .ui-side, .ui-side.is-rail) .ui-side-toggle { opacity: 0; }
+:is(.nav-rail .ui-side, .ui-side.is-rail) .ui-side-head:is(:hover, :has(:focus-visible)) .ui-side-toggle { opacity: 1; }
+:is(.nav-rail .ui-side, .ui-side.is-rail) .ui-side-head:is(:hover, :has(:focus-visible)) .ui-logo-mark { opacity: 0; }
+/* in the rail the toggle's tooltip opens rightward, clear of the window edge */
+:is(.nav-rail .ui-side, .ui-side.is-rail) .ui-side-toggle[data-tip]::before { left: calc(100% + var(--spacing-sm)); top: 50%; transform: translate(-2px, -50%); }
+:is(.nav-rail .ui-side, .ui-side.is-rail) .ui-side-toggle[data-tip]:is(:hover, :focus-visible, .tip-show)::before { transform: translate(0, -50%); }
 /* rail tooltips: the label to the right of the item, on hover or focus */
 .ui-side .ui-navitem[data-tip]::after { content: attr(data-tip); position: absolute; left: calc(100% + var(--spacing-sm)); top: 50%; transform: translate(-2px, -50%); background: var(--color-bg-spotlight); color: var(--color-text); border: 1px solid var(--color-border-secondary); box-shadow: var(--box-shadow-secondary); border-radius: var(--radius-sm); padding: var(--spacing-xs) var(--spacing-sm); white-space: nowrap; font-size: var(--font-size-sm); line-height: var(--line-height-sm); opacity: 0; visibility: hidden; pointer-events: none; z-index: 30; transition: opacity 0.15s ease, transform 0.15s ease; }
 :is(.nav-rail .ui-side, .ui-side.is-rail) .ui-navitem[data-tip]:is(:hover, :focus-visible)::after { opacity: 1; visibility: visible; transform: translate(0, -50%); }
 @media (prefers-reduced-motion: reduce) {
-  .ui-side, .ui-side .ui-logo, .ui-side .ui-logo-word, .ui-side .ui-navitem, .ui-side .ui-navitem > span { transition: none; }
+  .ui-side, .ui-side .ui-logo, .ui-side .ui-logo-word, .ui-side .ui-logo-mark, .ui-side .ui-navitem, .ui-side .ui-navitem > span, .ui-side-toggle { transition: none; }
 }
 
 .ui-app-head { display: flex; align-items: flex-start; gap: var(--spacing-sm); flex-wrap: wrap; margin-bottom: var(--spacing); }

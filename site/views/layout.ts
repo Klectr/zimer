@@ -271,7 +271,8 @@ function navRailScript(): string {
       var r=d.classList.contains('nav-rail');
       document.querySelectorAll('.ui-side-toggle').forEach(function(b){
         b.setAttribute('aria-expanded',r?'false':'true');
-        b.setAttribute('aria-label',r?'Expand sidebar':'Collapse sidebar');
+        var l=r?'Expand sidebar':'Collapse sidebar';
+        b.setAttribute('aria-label',l);b.setAttribute('data-tip',l);
       });
     }
     document.addEventListener('DOMContentLoaded',sync);

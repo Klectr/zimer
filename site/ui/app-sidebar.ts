@@ -1,6 +1,7 @@
 import { esc } from "../lib/format";
 import { icon, ICONS } from "../lib/icons";
 import { logoLockup } from "./logo-lockup";
+import { iconButton } from "./icon-button";
 
 export interface NavItem {
   key: string;
@@ -39,16 +40,19 @@ export interface AppSidebarOptions {
   collapsed?: boolean;
 }
 
-/** #1600: the sidebar collapses to an icon rail. Labels and the wordmark
- *  fade as the width animates; in the rail each item shows its label as a
- *  tooltip and keeps it as its accessible name. */
+/** #1600: the sidebar collapses to an icon rail. The toggle sits in the
+ *  header beside the logo; in the rail there is room for one icon, so the
+ *  logo mark gives way to the toggle on hover or focus. Labels and the
+ *  wordmark fade as the width animates; in the rail each item shows its
+ *  label as a tooltip and keeps it as its accessible name. */
 export function appSidebar(opts: AppSidebarOptions): string {
   const links = navItemsHtml({ ...opts, tips: true });
   const rail = !!opts.collapsed;
+  const label = rail ? "Expand sidebar" : "Collapse sidebar";
   const toggle = opts.collapsible
-    ? `<button type="button" class="ui-navitem ui-side-toggle" aria-expanded="${rail ? "false" : "true"}" ` +
-      `aria-label="${rail ? "Expand sidebar" : "Collapse sidebar"}" data-tip="Expand sidebar">${icon("sidebar")}<span>Collapse</span></button>`
+    ? iconButton({ icon: "sidebar", label, className: "ui-side-toggle", attrs: `aria-expanded="${rail ? "false" : "true"}"` })
     : "";
   const footer = opts.footer ? `<div class="ui-side-foot">${opts.footer}</div>` : "";
-  return `<aside class="ui-side${rail ? " is-rail" : ""}">${logoLockup()}<nav aria-label="Primary">${links}</nav>${toggle}${footer}</aside>`;
+  return `<aside class="ui-side${rail ? " is-rail" : ""}"><div class="ui-side-head">${logoLockup()}${toggle}</div>` +
+    `<nav aria-label="Primary">${links}</nav>${footer}</aside>`;
 }

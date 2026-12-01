@@ -40,7 +40,7 @@ describe("appSidebar", () => {
   test("#1600: the collapse toggle renders only when collapsible", () => {
     expect(appSidebar({ items: NAV, active: "timer" })).not.toContain("ui-side-toggle");
     const html = appSidebar({ items: NAV, active: "timer", collapsible: true });
-    expect(html).toContain('class="ui-navitem ui-side-toggle"');
+    expect(html).toContain('ui-side-toggle');
     expect(html).toContain('aria-expanded="true"');
     expect(html).toContain('aria-label="Collapse sidebar"');
   });
