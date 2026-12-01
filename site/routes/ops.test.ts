@@ -12,7 +12,7 @@ import { createWebRouter } from "./web.ts";
 import { createPublicViews } from "../views/public.ts";
 import { createLayoutViews } from "../views/layout.ts";
 
-function setup(authed = true) {
+function setup(authed = true, withTenant = true) {
   const db = createDb(mkdtempSync(join(tmpdir(), "tk-ops-"))).db;
   const noop = () => "";
   const views = createPublicViews({
@@ -53,7 +53,7 @@ function setup(authed = true) {
     freezeInvoiceSnapshots: () => {},
   };
   const { handleWeb } = createWebRouter({
-    getTenant: () => tenant as any,
+    getTenant: () => (withTenant ? (tenant as any) : null),
     STATIC_DIR: "", TOKEN: "t",
     authedPage: () => authed,
     tokensEqual: (a: string, b: string) => a === b,
@@ -231,5 +231,58 @@ describe("settings support channel", () => {
       const html = await res.text();
       expect(html).toContain('href="mailto:support@klectr.dev"');
     }
+  });
+});
+
+describe("unauthenticated app requests (#1593)", () => {
+  test("a plain request for an app page still 302s to /login", async () => {
+    const { handleWeb } = setup(false);
+    const res = await get(handleWeb, "/", false);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/login");
+  });
+
+  test("a plain request for a partial still 302s to /login", async () => {
+    const { handleWeb } = setup(false);
+    const res = await get(handleWeb, "/partial/today", false);
+    expect(res.status).toBe(302);
+    expect(res.headers.get("location")).toBe("/login");
+  });
+
+  test("an HTMX partial request gets 401 + HX-Redirect, never the login page to swap in", async () => {
+    const { handleWeb } = setup(false);
+    const res = await get(handleWeb, "/partial/today", false, true);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("hx-redirect")).toBe("/login");
+    expect(res.headers.get("location")).toBeNull();
+    expect(await res.text()).toBe("");
+  });
+
+  test("an HTMX page request gets the same HX-Redirect treatment", async () => {
+    const { handleWeb } = setup(false);
+    const res = await get(handleWeb, "/calendar", false, true);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("hx-redirect")).toBe("/login");
+  });
+
+  test("an HTMX POST gets the same treatment (hx-post forms are the mutation surface)", async () => {
+    const { handleWeb } = setup(false);
+    const url = new URL("http://x/timer/start");
+    const res = await handleWeb(
+      new Request(url, { method: "POST", headers: { "HX-Request": "true" } }),
+      url, url.pathname, "POST"
+    );
+    expect(res!.status).toBe(401);
+    expect(res!.headers.get("hx-redirect")).toBe("/login");
+  });
+
+  test("authed but tenantless: plain request still 302s, HTMX gets HX-Redirect", async () => {
+    const { handleWeb } = setup(true, false);
+    const plain = await get(handleWeb, "/", true);
+    expect(plain.status).toBe(302);
+    expect(plain.headers.get("location")).toBe("/login");
+    const hx = await get(handleWeb, "/partial/today", true, true);
+    expect(hx.status).toBe(401);
+    expect(hx.headers.get("hx-redirect")).toBe("/login");
   });
 });

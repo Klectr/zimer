@@ -474,14 +474,18 @@ export function createWebRouter(deps: WebDeps) {
 
         /* ---- pages ---- */
         try {
-          if (!pageAuthed(req)) {
-            return new Response(null, { status: 302, headers: { Location: "/login" } });
-          }
+          /* #1593: an HTMX request must not get the 302 — the XHR follows
+             it and HTMX swaps the login page into whatever region the
+             request was feeding. 401 + HX-Redirect makes HTMX navigate
+             the whole page to sign-in instead. Plain requests keep 302. */
+          const loginBounce = () =>
+            isHtmx(req)
+              ? new Response(null, { status: 401, headers: { "HX-Redirect": "/login" } })
+              : new Response(null, { status: 302, headers: { Location: "/login" } });
+          if (!pageAuthed(req)) return loginBounce();
           /* #733: the session gate above guarantees a tenant in hosted mode
              (session → user → tenant tree); self-host always has one. */
-          if (!tenant) {
-            return new Response(null, { status: 302, headers: { Location: "/login" } });
-          }
+          if (!tenant) return loginBounce();
           /* #736: hosted subscription gate — a session user past entitlement
              302s to the billing wall. The auth/billing/legal/pricing/health
              surface is all handled above (before this section), and /billing
