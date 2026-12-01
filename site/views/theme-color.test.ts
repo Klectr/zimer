@@ -32,7 +32,7 @@ describe("theme-color (#1573)", () => {
         /* #1602: the app shell in layout.ts emits its theme-color through
            themeColorMeta (scheme-aware; its exact output is pinned in
            layout.test.ts) — every other head keeps the dark literal. */
-        const ok = path.endsWith("layout.ts") && m.index < text.indexOf("publicShell")
+        const ok = path.endsWith("layout.ts") && m.index < text.indexOf("function publicShell")
           ? head.includes("${themeColorMeta(scheme)}")
           : head.includes(META);
         if (!ok) offenders.push(path);

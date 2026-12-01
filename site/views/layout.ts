@@ -107,8 +107,9 @@ export function trialBannerHtml(opts: {
    "system" emits both, media-scoped, so the OS picks. Public shells keep
    the dark value: they are dark by design. */
 export function themeColorMeta(scheme: string): string {
-  if (scheme === "light") return `<meta name="theme-color" content="#ffffff">`;
-  if (scheme === "system")
+  const s = String(scheme).toLowerCase();
+  if (s === "light") return `<meta name="theme-color" content="#ffffff">`;
+  if (s === "system")
     return `<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">` +
       `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a">`;
   return `<meta name="theme-color" content="#08090a">`;
@@ -336,7 +337,14 @@ function toastTrigger(): string {
   return `<script>(function(){
     document.body.addEventListener('tk-scheme',function(e){
       var v=e.detail&&e.detail.value;
-      if(v==='system'||v==='light'||v==='dark') document.documentElement.setAttribute('data-scheme',v);
+      if(v==='system'||v==='light'||v==='dark'){
+        document.documentElement.setAttribute('data-scheme',v);
+        /* #1602: rebuild the theme-color metas to match, so a live
+           Appearance switch recolors the browser chrome too. */
+        document.querySelectorAll('meta[name="theme-color"]').forEach(function(m){m.remove();});
+        var pairs=v==='system'?[['(prefers-color-scheme: light)','#ffffff'],['(prefers-color-scheme: dark)','#08090a']]:[[null,v==='light'?'#ffffff':'#08090a']];
+        pairs.forEach(function(p){ var m=document.createElement('meta'); m.name='theme-color'; if(p[0]) m.media=p[0]; m.content=p[1]; document.head.appendChild(m); });
+      }
     });
     document.body.addEventListener('tk-toast',function(e){
       var msg=e.detail&&e.detail.value;
