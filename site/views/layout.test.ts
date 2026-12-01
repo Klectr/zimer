@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import type { Statement } from "bun:sqlite";
 import { themeCss, themeKey } from "../lib/theme.ts";
-import { createLayoutViews, trialBannerHtml, posthogSnippet } from "./layout.ts";
+import { createLayoutViews, trialBannerHtml, posthogSnippet, themeColorMeta } from "./layout.ts";
 import type { Billing } from "../lib/billing.ts";
 
 const noRunning = { get: () => null } as unknown as Statement;
@@ -226,6 +226,29 @@ describe("createLayoutViews trialBanner thunk", () => {
   test("no banner markup when the thunk is omitted", () => {
     const { layout } = createLayoutViews(noRunning);
     expect(layout("Today", "<p>body</p>", "timer", true)).not.toContain("trial-banner");
+  });
+});
+
+describe("theme-color follows Appearance (#1602)", () => {
+  test("dark keeps the dark layout color; no appearance thunk defaults to dark", () => {
+    expect(themeColorMeta("dark")).toBe('<meta name="theme-color" content="#08090a">');
+    const { layout } = createLayoutViews(noRunning);
+    expect(layout("T", "body")).toContain('<meta name="theme-color" content="#08090a">');
+  });
+  test("light emits the light layout color and no dark one", () => {
+    const { layout } = createLayoutViews(noRunning, undefined, undefined, undefined, undefined, () => "light");
+    const html = layout("T", "body");
+    expect(html).toContain('<meta name="theme-color" content="#ffffff">');
+    expect(html).not.toContain("#08090a");
+  });
+  test("system emits both, media-scoped by prefers-color-scheme", () => {
+    const { layout } = createLayoutViews(noRunning, undefined, undefined, undefined, undefined, () => "system");
+    const html = layout("T", "body");
+    expect(html).toContain('<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">');
+    expect(html).toContain('<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a">');
+  });
+  test("an unknown scheme falls back to dark", () => {
+    expect(themeColorMeta("bogus")).toBe('<meta name="theme-color" content="#08090a">');
   });
 });
 

@@ -102,6 +102,18 @@ export function trialBannerHtml(opts: {
   })();</script>`;
 }
 
+/* #1602: browser chrome follows the Appearance setting — the values are
+   the --color-bg-layout tokens (dark #08090a, light #ffffff in style.css).
+   "system" emits both, media-scoped, so the OS picks. Public shells keep
+   the dark value: they are dark by design. */
+export function themeColorMeta(scheme: string): string {
+  if (scheme === "light") return `<meta name="theme-color" content="#ffffff">`;
+  if (scheme === "system")
+    return `<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">` +
+      `<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#08090a">`;
+  return `<meta name="theme-color" content="#08090a">`;
+}
+
 export function createLayoutViews(qRunning: Statement, themeCss?: () => string, trialBanner?: () => string, posthogHead?: () => string, demoRow?: () => string, appearance?: () => string) {
   /* #884: per-user accent theme — the override lands after style.css so it
      wins over the :root defaults. Always rendered (with the default theme's
@@ -149,7 +161,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
        worker (scoped to /static/) makes static assets resilient and satisfies
        the installability check. Registration is a no-op when unsupported. -->
   <link rel="manifest" href="/static/manifest.webmanifest">
-  <meta name="theme-color" content="#08090a">
+  ${themeColorMeta(scheme)}
   <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/static/sw.js").catch(function(){});}</script>
   <script src="${staticUrl("shortcut.js")}" defer></script>
   <script src="${staticUrl("terms.js")}" defer></script>
