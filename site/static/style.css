@@ -471,6 +471,7 @@ a.ui-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset
 .ui-theme-dot:hover::before { transform: scale(1.08); }
 .ui-theme-dot.selected::before { box-shadow: 0 0 0 2px var(--color-text), 0 0 0 4px var(--dot); }
 .ui-theme-dot svg { grid-area: 1 / 1; width: 14px; height: 14px; color: rgba(0, 0, 0, 0.75); }
+.ui-theme-dot:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 /* Tabs (site/ui/tabs.ts): an underline tablist; panels toggle via [hidden]. */
 .ui-tabs { display: flex; gap: var(--spacing-xxs); border-bottom: 1px solid var(--color-border-secondary); }
 .ui-tab { display: inline-flex; align-items: center; gap: var(--spacing-xs); height: 40px; padding: 0 var(--spacing-sm); margin-bottom: -1px; background: transparent; border: 0; border-bottom: 2px solid transparent; color: var(--color-text-secondary); font: inherit; font-size: var(--font-size); cursor: pointer; }
@@ -1719,6 +1720,7 @@ body.app-fixed .ui-shell-main { min-height: 0; }
      two segments, never inside "Invoice this week". */
   flex-wrap: wrap; }
 .nudge-chip:hover { background: var(--color-fill); }
+.nudge-chip:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
 /* #715: keep the receipt icon glued to its label — the icon and "Invoice this
    week" never split across lines. */
 .nudge-chip .nudge-go { display: inline-flex; align-items: center; gap: 4px;
