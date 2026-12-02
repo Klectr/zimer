@@ -382,8 +382,10 @@ export function createManageViews(deps: ManageViewDeps) {
         var dlgSub = document.getElementById("client-settings-sub");
         var dlgDot = document.getElementById("client-settings-dot");
         var dlgGen = 0;
-        function openClientDialog(key){
+        var dlgOpener = null;
+        function openClientDialog(key, el){
           if(!dlgScrim || !dlgBody) return;
+          dlgOpener = el || document.activeElement;
           dlgGen++;
           if(dlgTitle) dlgTitle.textContent = "Client";
           if(dlgSub) dlgSub.hidden = true;
@@ -402,7 +404,7 @@ export function createManageViews(deps: ManageViewDeps) {
           var gen=dlgGen, done=false, finish=function(){ if(done||gen!==dlgGen) return; done=true; dlgScrim.hidden=true; };
           var onEnd=function(e){ if(e.target===dlgScrim&&e.propertyName==="opacity"){ dlgScrim.removeEventListener("transitionend",onEnd); finish(); } };
           dlgScrim.addEventListener("transitionend",onEnd); setTimeout(finish,300);
-          if(refocus){ var btn=stack.querySelector("[data-client-edit]"); if(btn) btn.focus(); }
+          if(refocus){ var btn=(dlgOpener && document.contains(dlgOpener)) ? dlgOpener : stack.querySelector("[data-client-edit]"); if(btn) btn.focus(); }
         }
         function onClientDialogKey(e){
           if(e.key==="Escape"){ e.preventDefault(); closeClientDialog(true); }
@@ -472,14 +474,14 @@ export function createManageViews(deps: ManageViewDeps) {
           var row = ev.target && ev.target.closest ? ev.target.closest("tr[data-client-edit]") : null;
           if(!row || ev.target !== row) return;
           ev.preventDefault();
-          openClientDialog(row.getAttribute("data-client-edit"));
+          openClientDialog(row.getAttribute("data-client-edit"), row);
         });
         /* Delegate on the document: the table can be swapped by htmx
            without losing the handler, and the dialog works even if htmx
            finished loading after this inline script ran. */
         document.addEventListener("click", function(ev){
           var edit = ev.target.closest("[data-client-edit]");
-          if(edit) openClientDialog(edit.getAttribute("data-client-edit"));
+          if(edit) openClientDialog(edit.getAttribute("data-client-edit"), edit);
         });
       })();</script>`, "manage");
   }
