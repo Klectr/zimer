@@ -383,9 +383,11 @@ export function createManageViews(deps: ManageViewDeps) {
         var dlgDot = document.getElementById("client-settings-dot");
         var dlgGen = 0;
         var dlgOpener = null;
+        var dlgKey = null;
         function openClientDialog(key, el){
           if(!dlgScrim || !dlgBody) return;
           dlgOpener = el || document.activeElement;
+          dlgKey = key;
           dlgGen++;
           if(dlgTitle) dlgTitle.textContent = "Client";
           if(dlgSub) dlgSub.hidden = true;
@@ -404,7 +406,8 @@ export function createManageViews(deps: ManageViewDeps) {
           var gen=dlgGen, done=false, finish=function(){ if(done||gen!==dlgGen) return; done=true; dlgScrim.hidden=true; };
           var onEnd=function(e){ if(e.target===dlgScrim&&e.propertyName==="opacity"){ dlgScrim.removeEventListener("transitionend",onEnd); finish(); } };
           dlgScrim.addEventListener("transitionend",onEnd); setTimeout(finish,300);
-          if(refocus){ var btn=(dlgOpener && document.contains(dlgOpener)) ? dlgOpener : stack.querySelector("[data-client-edit]"); if(btn) btn.focus(); }
+          if(refocus){ var btn=(dlgOpener && document.contains(dlgOpener)) ? dlgOpener : (dlgKey ? stack.querySelector('[data-client-edit="' + dlgKey + '"]') : null); if(!btn) btn=stack.querySelector("tr[data-client-edit]"); if(btn) btn.focus(); }
+          dlgOpener = null; dlgKey = null;
         }
         function onClientDialogKey(e){
           if(e.key==="Escape"){ e.preventDefault(); closeClientDialog(true); }

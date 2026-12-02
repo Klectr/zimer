@@ -169,12 +169,15 @@ describe("client dialog (#1203)", () => {
     const html = pageHtml();
     expect(html).toContain("var dlgOpener = null;");
     expect(html).toContain("dlgOpener = el || document.activeElement;");
+    expect(html).toContain("dlgKey = key;");
     expect(html).toContain('openClientDialog(row.getAttribute("data-client-edit"), row);');
     expect(html).toContain('openClientDialog(edit.getAttribute("data-client-edit"), edit);');
     const close = html.indexOf("function closeClientDialog(refocus){");
     expect(close).toBeGreaterThan(-1);
-    const restore = html.indexOf("(dlgOpener && document.contains(dlgOpener)) ? dlgOpener : stack.querySelector(", close);
+    const restore = html.indexOf("(dlgOpener && document.contains(dlgOpener)) ? dlgOpener : (dlgKey ? stack.querySelector('[data-client-edit=\"' + dlgKey + '\"]') : null);", close);
     expect(restore).toBeGreaterThan(close);
+    expect(html.indexOf('if(!btn) btn=stack.querySelector("tr[data-client-edit]");', close)).toBeGreaterThan(restore);
+    expect(html.indexOf("dlgOpener = null; dlgKey = null;", close)).toBeGreaterThan(restore);
   });
 
   test("settings form carries all eight client fields posting to /clients/:id/settings", () => {
