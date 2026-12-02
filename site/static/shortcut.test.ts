@@ -351,12 +351,21 @@ describe("t toggle guard", () => {
   /* #1611: the nav drawer is modal too, but its scrim is
      .nav-drawer-scrim, not .cal-scrim — the guard's selector must name
      it, or t toggles the timer behind the open drawer. */
-  test("the guard selector covers the nav drawer scrim", async () => {
+  test("the guard selector is exactly the two open-scrim branches", async () => {
     const seen: string[] = [];
     g.document.querySelector = (sel: string) => { seen.push(sel); return null; };
     keyT();
-    expect(seen.some((s) => s.includes(".nav-drawer-scrim:not([hidden])"))).toBe(true);
+    expect(seen[0]).toBe(".cal-scrim:not([hidden]), .nav-drawer-scrim:not([hidden])");
     resolveFetches();
     await flush();
+  });
+
+  test("press with the nav drawer open fires nothing", async () => {
+    g.document.querySelector = (sel: string) =>
+      sel.includes(".nav-drawer-scrim") ? { tagName: "DIV" } : fakeForm;
+    keyT();
+    expect(fetchCalls.length).toBe(0);
+    await flush();
+    expect(fetchCalls.length).toBe(0);
   });
 });
