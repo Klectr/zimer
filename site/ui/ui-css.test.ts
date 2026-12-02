@@ -333,6 +333,16 @@ describe("tablet-width overflow fixes", () => {
 
 /** The list's dates live on the status chip (no Issued/Due columns): the
  *  tooltip must not be clipped, and touch screens get the text as a line. */
+/** #1615: the theme dots (buttons) and the calendar's Zinvoice nudge chip
+ *  (a link) are interactive but shipped with no :focus-visible style, unlike
+ *  every other control — keyboard users got no designed focus indicator. */
+describe("focus rings on theme dots and the nudge chip (#1615)", () => {
+  test("both carry the house focus-visible ring", () => {
+    expect(css).toContain(".ui-theme-dot:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }");
+    expect(css).toContain(".nudge-chip:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }");
+  });
+});
+
 describe("Zinvoice status-chip dates", () => {
   test("the table no longer clips (tooltips), the chip shows a focus ring, and touch shows the note", () => {
     expect(css).toContain(".inv-table-card .table-wrap { overflow: visible; }");
