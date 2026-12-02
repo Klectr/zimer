@@ -125,7 +125,7 @@ describe("client dialog (#1203)", () => {
 
   test("opener resets the body to the loading placeholder before the fragment load", () => {
     const html = pageHtml();
-    const open = html.indexOf("function openClientDialog(key){");
+    const open = html.indexOf("function openClientDialog(key, el){");
     const reset = html.indexOf("dlgBody.innerHTML = '<p class=\"muted\">Loading…</p>';", open);
     const show = html.indexOf("dlgScrim.hidden = false;", open);
     const load = html.indexOf('window.htmx.ajax("GET", "/clients/" + key + "/dialog"', open);
@@ -137,7 +137,7 @@ describe("client dialog (#1203)", () => {
 
   test("opener bumps the load generation before the fragment load (#1189)", () => {
     const html = pageHtml();
-    const open = html.indexOf("function openClientDialog(key){");
+    const open = html.indexOf("function openClientDialog(key, el){");
     const bump = html.indexOf("dlgGen++;", open);
     const load = html.indexOf('window.htmx.ajax("GET", "/clients/" + key + "/dialog"', open);
     expect(open).toBeGreaterThan(-1);
@@ -163,6 +163,21 @@ describe("client dialog (#1203)", () => {
     const guard = html.indexOf("if(done||gen!==dlgGen) return;", close);
     expect(capture).toBeGreaterThan(bump);
     expect(guard).toBeGreaterThan(capture);
+  });
+
+  test("client dialog restores focus to its opener, not the first row (#1613)", () => {
+    const html = pageHtml();
+    expect(html).toContain("var dlgOpener = null;");
+    expect(html).toContain("dlgOpener = el || document.activeElement;");
+    expect(html).toContain("dlgKey = key;");
+    expect(html).toContain('openClientDialog(row.getAttribute("data-client-edit"), row);');
+    expect(html).toContain('openClientDialog(edit.getAttribute("data-client-edit"), edit);');
+    const close = html.indexOf("function closeClientDialog(refocus){");
+    expect(close).toBeGreaterThan(-1);
+    const restore = html.indexOf("(dlgOpener && document.contains(dlgOpener)) ? dlgOpener : (dlgKey ? stack.querySelector('[data-client-edit=\"' + dlgKey + '\"]') : null);", close);
+    expect(restore).toBeGreaterThan(close);
+    expect(html.indexOf('if(!btn) btn=stack.querySelector("tr[data-client-edit]");', close)).toBeGreaterThan(restore);
+    expect(html.indexOf("dlgOpener = null; dlgKey = null;", close)).toBeGreaterThan(restore);
   });
 
   test("settings form carries all eight client fields posting to /clients/:id/settings", () => {
