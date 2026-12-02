@@ -224,6 +224,14 @@
   var statsBtn = document.getElementById("cal-stats-btn"), statsPop = document.getElementById("cal-stats-pop");
   var keyBtn = document.getElementById("cal-key-btn"), keyPop = document.getElementById("cal-key-pop");
   function setPop(pop, btn, open) { if (!pop) return; pop.hidden = !open; btn.setAttribute("aria-expanded", String(open)); }
+  /* #1620: on Escape, focus inside a popover returns to that popover's
+     button — hiding the popover would otherwise drop it to <body>. */
+  function popReturnTarget(active, sPop, kPop, sBtn, kBtn) {
+    if (!active) return null;
+    if (sPop && sPop.contains(active)) return sBtn;
+    if (kPop && kPop.contains(active)) return kBtn;
+    return null;
+  }
   /* the header button mirrors the stats of what's in view */
   function showStats(tpl) {
     if (!tpl) return;
@@ -523,7 +531,12 @@
       else if (e.key === "Tab" && window.tkTrapTab) window.tkTrapTab(scrim, e);
       return;
     }
-    if (e.key === "Escape") { setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false); return; }
+    if (e.key === "Escape") {
+      var back = popReturnTarget(document.activeElement, statsPop, keyPop, statsBtn, keyBtn);
+      setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false);
+      if (back) back.focus();
+      return;
+    }
     if (e.target.closest && e.target.closest("input, textarea, select")) return;
     var card = e.target.closest && e.target.closest(".ui-entry-card[data-eid]");
     /* #530: cards are role="button": Enter/Space opens the editor */

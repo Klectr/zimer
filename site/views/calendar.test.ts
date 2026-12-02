@@ -229,6 +229,37 @@ describe("bounceTarget (calendar.js, #1595)", async () => {
   });
 });
 
+/** #1620: Escape closes the stats/Key popovers; focus inside one (the
+ *  stats pop's Zinvoice / Export links) must return to its button instead
+ *  of being dropped to <body> when the popover hides. */
+describe("popReturnTarget (calendar.js, #1620)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  const body = src.slice(src.indexOf("function popReturnTarget("), src.indexOf("/* the header button mirrors"));
+  const popReturnTarget = new Function(`${body}; return popReturnTarget;`)() as
+    (active: unknown, sPop: unknown, kPop: unknown, sBtn: unknown, kBtn: unknown) => unknown;
+  const sBtn = { id: "stats" }, kBtn = { id: "key" };
+  const link = { id: "link" };
+  const popWith = (el: unknown) => ({ contains: (x: unknown) => x === el });
+  test("focus inside the stats pop returns to the stats button", () => {
+    expect(popReturnTarget(link, popWith(link), popWith(null), sBtn, kBtn)).toBe(sBtn);
+  });
+  test("focus inside the Key pop returns to the Key button", () => {
+    expect(popReturnTarget(link, popWith(null), popWith(link), sBtn, kBtn)).toBe(kBtn);
+  });
+  test("focus outside both pops, or none, returns nowhere", () => {
+    expect(popReturnTarget(link, popWith(null), popWith(null), sBtn, kBtn)).toBeNull();
+    expect(popReturnTarget(null, popWith(link), popWith(link), sBtn, kBtn)).toBeNull();
+    expect(popReturnTarget(link, null, null, sBtn, kBtn)).toBeNull();
+  });
+  test("the Escape handler closes both pops and focuses the returned button", () => {
+    const at = src.indexOf("var back = popReturnTarget(document.activeElement, statsPop, keyPop, statsBtn, keyBtn);");
+    expect(at).toBeGreaterThan(-1);
+    const esc = src.slice(at, at + 300);
+    expect(esc).toContain("setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false);");
+    expect(esc).toContain("if (back) back.focus();");
+  });
+});
+
 /** The client's no-overlap placement (site/static/calendar.js): a moved
  *  entry lands at the nearest free start that fits its whole length. */
 describe("no-overlap fit (calendar.js)", async () => {
