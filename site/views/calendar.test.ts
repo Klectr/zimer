@@ -252,11 +252,11 @@ describe("popReturnTarget (calendar.js, #1620)", async () => {
     expect(popReturnTarget(link, null, null, sBtn, kBtn)).toBeNull();
   });
   test("the Escape handler closes both pops and focuses the returned button", () => {
-    const at = src.indexOf("var back = popReturnTarget(document.activeElement, statsPop, keyPop, statsBtn, keyBtn);");
+    const at = src.indexOf("var backBtn = popReturnTarget(document.activeElement, statsPop, keyPop, statsBtn, keyBtn);");
     expect(at).toBeGreaterThan(-1);
     const esc = src.slice(at, at + 300);
     expect(esc).toContain("setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false);");
-    expect(esc).toContain("if (back) back.focus();");
+    expect(esc).toContain("if (backBtn) backBtn.focus();");
   });
 });
 

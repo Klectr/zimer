@@ -532,9 +532,9 @@
       return;
     }
     if (e.key === "Escape") {
-      var back = popReturnTarget(document.activeElement, statsPop, keyPop, statsBtn, keyBtn);
+      var backBtn = popReturnTarget(document.activeElement, statsPop, keyPop, statsBtn, keyBtn);
       setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false);
-      if (back) back.focus();
+      if (backBtn) backBtn.focus();
       return;
     }
     if (e.target.closest && e.target.closest("input, textarea, select")) return;
