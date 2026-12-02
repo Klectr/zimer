@@ -100,9 +100,10 @@
     if (isEditable(e.target)) return;
     /* #540: a modal dialog is open — modal dialogs capture all
        interaction until dismissed, so the shortcut must not toggle the
-       timer behind the scrim. Both dialogs (calendar, settings) use
-       .cal-scrim, hidden when closed. */
-    if (document.querySelector(".cal-scrim:not([hidden])")) return;
+       timer behind the scrim. The calendar/settings/entry dialogs use
+       .cal-scrim, hidden when closed. #1611: the navigation drawer is
+       also modal (aria-modal) but rides .nav-drawer-scrim instead. */
+    if (document.querySelector(".cal-scrim:not([hidden]), .nav-drawer-scrim:not([hidden])")) return;
     e.preventDefault();
     toggle();
   });
