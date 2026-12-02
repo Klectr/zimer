@@ -2,6 +2,10 @@
 
 What's new in Zimer, newest first.
 
+## 2026-12-02
+
+- **Dragging on the calendar no longer highlights text.** Creating, moving or resizing an entry used to select the words around it, especially in Safari. Now drags only move time.
+
 ## 2026-12-01
 
 - **Resize handles are back on calendar entries.** Hover an entry to see a grip on each end; drag one to change when it starts or ends.
