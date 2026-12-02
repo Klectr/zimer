@@ -424,9 +424,18 @@
   var drag = null, slot = null;
   function hideSlot() { if (slot) { slot.remove(); slot = null; } }
   function editable(c) { return !c.dataset.locked && !c.classList.contains("is-running"); }
+  /* #1617: a live drag locks text selection page-wide (style.css) and drops
+     any selection already made, so nothing highlights — Safari included. */
+  function lockSelect(on) {
+    document.documentElement.classList.toggle("cal-dragging", on);
+    var sel = on && window.getSelection && window.getSelection();
+    if (sel && sel.rangeCount) sel.removeAllRanges();
+  }
+  document.addEventListener("selectstart", function (e) { if (drag) e.preventDefault(); });
   document.addEventListener("pointerdown", function (e) {
     if (e.button !== 0) return;
     var lane = e.target.closest(".tl-lane"); if (!lane || !root.contains(lane)) return;
+    e.preventDefault(); /* no selection or native drag starts from a lane */
     var card = e.target.closest(".ui-entry-card"), cont = contOf(lane), g = geo(lane);
     hideSlot();
     if (card) {
@@ -460,7 +469,7 @@
         if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < 5) return;
         if (drag.kind === "card" && !editable(drag.card)) { drag = null; return; }
         if (drag.kind === "new" && !startNew()) return;
-        drag.live = true;
+        drag.live = true; lockSelect(true);
         if (drag.kind === "card") setDragging(drag.cont, drag.card.dataset.eid, true);
       }
       var hit = document.elementFromPoint(e.clientX, e.clientY), L = hit && hit.closest(".tl-lane");
@@ -496,9 +505,9 @@
     slot.firstChild.textContent = clock(g.t0 + a);
   });
   document.addEventListener("pointerleave", hideSlot);
-  document.addEventListener("pointercancel", function () { if (drag && drag.live) { if (drag.kind === "new") clearDraft(); else refresh(drag.a, drag.b); } drag = null; });
+  document.addEventListener("pointercancel", function () { if (drag && drag.live) { if (drag.kind === "new") clearDraft(); else refresh(drag.a, drag.b); } drag = null; lockSelect(false); });
   document.addEventListener("pointerup", function () {
-    var d = drag; drag = null; if (!d) return;
+    var d = drag; drag = null; lockSelect(false); if (!d) return;
     if (!d.live) { if (d.kind === "card") openEdit(d.card); return; }
     if (d.kind === "new") { openCreate(d.na, d.nb); return; }
     setDragging(d.cont, d.card.dataset.eid, false);

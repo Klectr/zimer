@@ -2023,6 +2023,12 @@ body.app-fixed .ui-shell-main { min-height: 0; }
 .tl-hours { position: relative; display: block; height: 24px; border-bottom: 1px solid var(--color-border); }
 .tl-hour { position: absolute; bottom: 4px; padding-left: var(--spacing-xxs); font-size: var(--font-size-sm); color: var(--color-text-tertiary); white-space: nowrap; }
 .tl-hour::before { content: ""; position: absolute; left: 0; bottom: -4px; height: 8px; border-left: 1px solid var(--color-border); }
+/* #1617: drags never select text. The lane and everything in it (cards, the
+   slot label) opt out, and while a drag is live the whole page does, so a drag
+   that wanders over labels can't extend a selection. Safari needs the
+   -webkit- prefix; the touch callout is iOS's long-press menu. */
+.tl-lane { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.cal-dragging, html.cal-dragging * { -webkit-user-select: none; user-select: none; }
 /* a lane: hour lines, fainter half-hour lines */
 .tl-lane { position: relative; flex: 1; cursor: crosshair; touch-action: pan-x;
   background-image:
