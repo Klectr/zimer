@@ -257,7 +257,7 @@ describe("t toggle guard", () => {
     /* #540: no modal dialog open by default — the scrim selector matches
        nothing, everything else gets the fake start form. */
     g.document.querySelector = (sel) =>
-      sel === ".cal-scrim:not([hidden])" ? null : fakeForm;
+      sel.includes(".cal-scrim") ? null : fakeForm;
     /* Stop path: disarmTicker is a no-op without a live interval, so the
        real setInterval in ticker.start is never armed. */
     g.document.body.dataset.timerRunning = "1";
@@ -341,7 +341,28 @@ describe("t toggle guard", () => {
      not flip behind the scrim. */
   test("press with an open modal dialog fires nothing", async () => {
     g.document.querySelector = (sel: string) =>
-      sel === ".cal-scrim:not([hidden])" ? { tagName: "DIV" } : fakeForm;
+      sel.includes(".cal-scrim") ? { tagName: "DIV" } : fakeForm;
+    keyT();
+    expect(fetchCalls.length).toBe(0);
+    await flush();
+    expect(fetchCalls.length).toBe(0);
+  });
+
+  /* #1611: the nav drawer is modal too, but its scrim is
+     .nav-drawer-scrim, not .cal-scrim — the guard's selector must name
+     it, or t toggles the timer behind the open drawer. */
+  test("the guard selector is exactly the two open-scrim branches", async () => {
+    const seen: string[] = [];
+    g.document.querySelector = (sel: string) => { seen.push(sel); return null; };
+    keyT();
+    expect(seen[0]).toBe(".cal-scrim:not([hidden]), .nav-drawer-scrim:not([hidden])");
+    resolveFetches();
+    await flush();
+  });
+
+  test("press with the nav drawer open fires nothing", async () => {
+    g.document.querySelector = (sel: string) =>
+      sel.includes(".nav-drawer-scrim") ? { tagName: "DIV" } : fakeForm;
     keyT();
     expect(fetchCalls.length).toBe(0);
     await flush();
