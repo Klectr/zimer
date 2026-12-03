@@ -85,6 +85,23 @@ describe("today column and card (#1271)", () => {
   });
 });
 
+describe("week night fold toggle (#1626)", () => {
+  test("the folded toggle is visibility-hidden while its band is open, so it leaves the tab order", () => {
+    const open = css.match(/\.wk\.open-early [^{]*> \.wk-fold, \.wk\.open-late [^{]*> \.wk-fold \{[^}]*\}/);
+    expect(open).not.toBeNull();
+    expect(open![0]).toContain("opacity: 0");
+    expect(open![0]).toContain("pointer-events: none");
+    expect(open![0]).toContain("visibility: hidden");
+  });
+  test("reduced motion still wins over the open rule's delayed visibility transition", () => {
+    const rmStart = css.indexOf('@media (prefers-reduced-motion: reduce) { .wk-band,');
+    expect(rmStart).toBeGreaterThan(-1);
+    const rmBlock = css.slice(rmStart, css.indexOf("\n", rmStart));
+    expect(rmBlock).toContain('.wk.open-early .wk-band[data-half="early"] > .wk-fold');
+    expect(rmBlock).toContain("transition: none");
+  });
+});
+
 describe("public invoice total (#1277)", () => {
   test("the public sheet total uses the text color, not primary; the app summary keeps primary", () => {
     const pub = css.match(/\.ui-public \.ui-summary-total \.num \{[^}]*\}/);
