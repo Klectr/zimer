@@ -214,7 +214,7 @@
     root.querySelectorAll("[data-cal-view] [data-segment]").forEach(function (a) {
       var on = a.dataset.segment === m;
       a.classList.toggle("is-selected", on);
-      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
     });
     root.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.dataset.panel !== m; });
     var today = root.querySelector('[data-cal-nav="today"]'); if (today) today.setAttribute("href", m === "week" ? "/calendar?view=week" : "/calendar");
