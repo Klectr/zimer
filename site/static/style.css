@@ -2113,7 +2113,7 @@ html.cal-dragging, html.cal-dragging * { -webkit-user-select: none; user-select:
 .wk-band > .wk-fold:hover { background-color: color-mix(in srgb, var(--color-info) 18%, var(--color-bg-container)); }
 .wk.open-early .wk-band[data-half="early"] > .wk-fold, .wk.open-late .wk-band[data-half="late"] > .wk-fold { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity 160ms var(--motion-easing-standard), visibility 0s linear 160ms; }
 .wk-axis-fold { position: relative; display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; background: var(--night-bg); font: inherit; cursor: pointer; }
-@media (prefers-reduced-motion: reduce) { .wk-band, .wk-day, .wkv-axis-day, .wk-band > .wk-fold { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .wk-band, .wk-day, .wkv-axis-day, .wk-band > .wk-fold { transition: none; } .wk.open-early .wk-band[data-half="early"] > .wk-fold, .wk.open-late .wk-band[data-half="late"] > .wk-fold { transition: none; } }
 
 /* ================= Entry cards (DESIGN.md › Entry cards) =================
  * hue = client · fill strength = billing state · sheen = running ·
