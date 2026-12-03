@@ -357,6 +357,39 @@ describe("tkConfirm focus restore (#513)", () => {
     expect(trigger.focusCount).toBe(1);
     trigger.remove();
   });
+  test("#1630: trap stays alive and focus stays put during the fade-out", async () => {
+    const trigger = triggerInBody();
+    const p = tkConfirm("Delete this entry?");
+    const { cancel, ok } = dlgParts(lastScrim());
+    clickFirst(cancel); /* fade starts; the promise resolves only at removal */
+    expect(trigger.focusCount).toBe(0); /* no early focus hand-back */
+    const onKey = g.document._listeners["keydown"][0];
+    expect(typeof onKey).toBe("function"); /* listener not yet removed */
+    g.document.activeElement = ok;
+    const e: any = { key: "Tab", shiftKey: false, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    const before = cancel.focusCount;
+    onKey(e);
+    expect(e.defaultPrevented).toBe(true); /* Tab still trapped in the fading dialog */
+    expect(cancel.focusCount).toBe(before + 1);
+    expect(await p).toBe(false);
+    expect(trigger.focusCount).toBe(1); /* restored once, at removal */
+    expect((g.document._listeners["keydown"] || []).length).toBe(0);
+    trigger.remove();
+  });
+  test("#1630: Escape during the fade-out is swallowed, resolve happens once", async () => {
+    const trigger = triggerInBody();
+    const p = tkConfirm("Delete this entry?");
+    const scrim = lastScrim();
+    clickFirst(dlgParts(scrim).cancel); /* fade starts */
+    const onKey = g.document._listeners["keydown"][0];
+    const e: any = { key: "Escape", defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    onKey(e); /* settled guard: no second close, no leak */
+    expect(e.defaultPrevented).toBe(true);
+    expect(await p).toBe(false);
+    expect(trigger.focusCount).toBe(1);
+    expect(scrim.removed).toBe(true);
+    trigger.remove();
+  });
   test("detached trigger is skipped without throwing", async () => {
     const trigger: any = fakeDomEl("button"); /* never appended to body */
     g.document.activeElement = trigger;

@@ -299,6 +299,10 @@ describe("blockedByOtherModal (calendar.js, #1628)", async () => {
     expect(blockedByOtherModal(open, [open, { hidden: false }])).toBe(true);
     expect(blockedByOtherModal(open, [{ hidden: false }, open])).toBe(true);
   });
+  test("#1630: the click handler guards the popover-closing line the same way", () => {
+    const line = 'if (!blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim")) && !t.closest(".cal-pop-anchor")) { setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false); }';
+    expect(src).toContain(line);
+  });
   test("the keydown handler checks the guard before its own dialog handling", () => {
     const guard = 'if (blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim"))) return;';
     const at = src.indexOf(guard);

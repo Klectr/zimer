@@ -255,7 +255,9 @@
   /* ---------- clicks ---------- */
   document.addEventListener("click", function (e) {
     var t = e.target;
-    if (!t.closest(".cal-pop-anchor")) { setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false); }
+    /* #1630: pointer side of the #1628 guard — a click on another modal's
+       scrim must not close the stats/Key popovers behind that modal. */
+    if (!blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim")) && !t.closest(".cal-pop-anchor")) { setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false); }
     var seg = t.closest("[data-cal-view] [data-segment]");
     if (seg) { e.preventDefault(); if (seg.dataset.segment !== mode) setMode(seg.dataset.segment); return; }
     var nav = t.closest("[data-cal-nav]");
