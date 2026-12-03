@@ -149,6 +149,27 @@ describe("layout nav drawer close fade (#1195)", () => {
   });
 });
 
+/** #1622: the menu button syncs aria-expanded with the drawer, like every
+ *  other toggle in the app (sidebar rail, calendar popovers). */
+describe("layout nav drawer aria-expanded (#1622)", () => {
+  test("menu button starts collapsed and the drawer script syncs it on open and close", () => {
+    const { layout } = createLayoutViews(noRunning);
+    const body = layout("T", "body");
+    const btn = body.indexOf('id="appbar-menu-btn"');
+    expect(btn).toBeGreaterThan(-1);
+    expect(body.slice(btn, body.indexOf(">", btn))).toContain('aria-expanded="false"');
+    const script = body.indexOf("getElementById('nav-drawer-scrim')");
+    const open = body.indexOf("function open(){", script);
+    const close = body.indexOf("function close(refocus){", script);
+    const onKey = body.indexOf("function onKey(e){", script);
+    expect(open).toBeGreaterThan(-1);
+    expect(close).toBeGreaterThan(open);
+    expect(onKey).toBeGreaterThan(close);
+    expect(body.slice(open, close)).toContain("btn.setAttribute('aria-expanded','true');");
+    expect(body.slice(close, onKey)).toContain("btn.setAttribute('aria-expanded','false');");
+  });
+});
+
 /** #923: trial-expiry nudge banner — pure view logic + layout wiring. */
 
 const DAY = 86400000;
