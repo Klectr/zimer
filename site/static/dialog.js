@@ -84,16 +84,22 @@
       function close(result) {
         if (settled) return;
         settled = true;
-        doc.removeEventListener("keydown", onKey, true);
-        /* #513: hand focus back to the trigger. The re-dispatched confirm
-           click may swap the trigger out of the DOM — the contains guard
-           keeps the restore a harmless no-op then. */
-        if (opener && typeof opener.focus === "function" && doc.contains(opener)) opener.focus();
         scrim.classList.remove("open");
-        /* #467: the guard stays raised until the fading dialog is actually
-           removed — resetting it here opened a 220ms window where a second
-           tkConfirm stacked a new dialog over the fading one. */
+        /* #1630: the key trap and the focus restore wait until the scrim is
+           actually removed. Dropping the trap at close start left a 220ms
+           window where Tab was untrapped over a dialog stacked beneath this
+           one (the calendar handler is blocked by its #1628 guard while
+           this scrim is up), and focus handed back early could be pulled
+           straight out of that dialog.
+           #467: the guard likewise stays raised until removal — resetting
+           it here opened a window where a second tkConfirm stacked a new
+           dialog over the fading one. */
         setTimeout(function () {
+          doc.removeEventListener("keydown", onKey, true);
+          /* #513: hand focus back to the trigger. The re-dispatched confirm
+             click may swap the trigger out of the DOM — the contains guard
+             keeps the restore a harmless no-op then. */
+          if (opener && typeof opener.focus === "function" && doc.contains(opener)) opener.focus();
           confirmOpen = false;
           scrim.remove();
           resolve(result);
