@@ -294,6 +294,11 @@ describe("blockedByOtherModal (calendar.js, #1628)", async () => {
     expect(blockedByOtherModal(own, [{ hidden: false }])).toBe(true);
     expect(blockedByOtherModal(own, [{ hidden: true }, { hidden: false }])).toBe(true);
   });
+  test("stacked: another open scrim blocks even while the calendar's own dialog is open", () => {
+    const open = { hidden: false };
+    expect(blockedByOtherModal(open, [open, { hidden: false }])).toBe(true);
+    expect(blockedByOtherModal(open, [{ hidden: false }, open])).toBe(true);
+  });
   test("the keydown handler checks the guard before its own dialog handling", () => {
     const guard = 'if (blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim"))) return;';
     const at = src.indexOf(guard);
