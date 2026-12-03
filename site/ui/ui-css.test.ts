@@ -85,6 +85,16 @@ describe("today column and card (#1271)", () => {
   });
 });
 
+describe("week night fold toggle (#1626)", () => {
+  test("the folded toggle is visibility-hidden while its band is open, so it leaves the tab order", () => {
+    const open = css.match(/\.wk\.open-early [^{]*> \.wk-fold, \.wk\.open-late [^{]*> \.wk-fold \{[^}]*\}/);
+    expect(open).not.toBeNull();
+    expect(open![0]).toContain("opacity: 0");
+    expect(open![0]).toContain("pointer-events: none");
+    expect(open![0]).toContain("visibility: hidden");
+  });
+});
+
 describe("public invoice total (#1277)", () => {
   test("the public sheet total uses the text color, not primary; the app summary keeps primary", () => {
     const pub = css.match(/\.ui-public \.ui-summary-total \.num \{[^}]*\}/);
