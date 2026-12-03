@@ -165,8 +165,17 @@
       var old = curWeek(), early = old && old.classList.contains("open-early"), late = old && old.classList.contains("open-late");
       wkHost.innerHTML = h;
       var w = curWeek();
-      if (w) { w.classList.toggle("open-early", !!early); w.classList.toggle("open-late", !!late); }
+      if (w) { w.classList.toggle("open-early", !!early); w.classList.toggle("open-late", !!late); syncNightBtns(w); }
       syncWeek(); fitWeek(); markShort(wkHost); placeNow();
+    });
+  }
+  /* #1624: every toggle for a band (axis + one per day column) reports the
+     band's open state; keep them all in step with the .wk classes. */
+  function syncNightBtns(w) {
+    if (!w) return;
+    ["early", "late"].forEach(function (h) {
+      var open = w.classList.contains("open-" + h);
+      w.querySelectorAll('[data-week-night="' + h + '"]').forEach(function (b) { b.setAttribute("aria-expanded", String(open)); });
     });
   }
   function syncWeek() {
@@ -262,7 +271,7 @@
     var od = t.closest("[data-open-day]");
     if (od) { setMode("day", od.dataset.openDay); return; }
     var wn = t.closest("[data-week-night]");
-    if (wn) { var w = wn.closest(".wk"); w.classList.toggle("open-" + wn.dataset.weekNight); fitWeek(); setTimeout(function () { markShort(w); }, 300); return; }
+    if (wn) { var w = wn.closest(".wk"); w.classList.toggle("open-" + wn.dataset.weekNight); syncNightBtns(w); fitWeek(); setTimeout(function () { markShort(w); }, 300); return; }
     var nt = t.closest(".tl-night-toggle");
     if (nt) { slideNight(nt.parentNode, true); return; }
     var nf = t.closest(".tl-night-fold");
