@@ -533,8 +533,22 @@
   function clearDraft() { root.querySelectorAll('[data-eid="draft"]').forEach(function (p) { p.remove(); }); }
 
   /* ---------- keyboard ---------- */
+  /* #1628: another modal above the calendar (the nav drawer, the
+     tkConfirm dialog, the entry/client dialogs) owns the keyboard —
+     the calendar's keys must not step the view, move cards, or close
+     popovers behind it. The scrims are .cal-scrim / .nav-drawer-scrim
+     elements; the calendar's own dialog is the one exception, and the
+     confirm scrim carries no hidden attribute while it is open. */
+  function blockedByOtherModal(own, scrims) {
+    for (var i = 0; i < scrims.length; i++) {
+      var s = scrims[i];
+      if (s && s !== own && !s.hidden) return true;
+    }
+    return false;
+  }
   var kbTimer = null;
   document.addEventListener("keydown", function (e) {
+    if (blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim"))) return;
     if (!scrim.hidden) {
       if (e.key === "Escape") close();
       else if (e.key === "Tab" && window.tkTrapTab) window.tkTrapTab(scrim, e);

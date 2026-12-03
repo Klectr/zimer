@@ -268,6 +268,40 @@ describe("popReturnTarget (calendar.js, #1620)", async () => {
   });
 });
 
+/** #1628: the calendar's keys (arrows step the view / move cards, Escape
+ *  closes the popovers) must not act behind another open modal — the nav
+ *  drawer, the tkConfirm dialog, or the entry/client dialogs. #1611 fixed
+ *  the same leak for the t shortcut; the calendar handler is guarded by
+ *  blockedByOtherModal, which ignores the calendar's own dialog and any
+ *  scrim still carrying [hidden]. */
+describe("blockedByOtherModal (calendar.js, #1628)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  const body = src.slice(src.indexOf("function blockedByOtherModal("), src.indexOf("var kbTimer = null;"));
+  const blockedByOtherModal = new Function(`${body}; return blockedByOtherModal;`)() as
+    (own: unknown, scrims: unknown[]) => boolean;
+  const own = { hidden: true };
+  test("no other scrim, or only hidden ones, does not block", () => {
+    expect(blockedByOtherModal(own, [])).toBe(false);
+    expect(blockedByOtherModal(own, [own])).toBe(false);
+    expect(blockedByOtherModal(own, [{ hidden: true }, { hidden: true }])).toBe(false);
+    expect(blockedByOtherModal(own, [null, undefined])).toBe(false);
+  });
+  test("the calendar's own open dialog does not block itself", () => {
+    const open = { hidden: false };
+    expect(blockedByOtherModal(open, [open])).toBe(false);
+  });
+  test("any other open scrim blocks", () => {
+    expect(blockedByOtherModal(own, [{ hidden: false }])).toBe(true);
+    expect(blockedByOtherModal(own, [{ hidden: true }, { hidden: false }])).toBe(true);
+  });
+  test("the keydown handler checks the guard before its own dialog handling", () => {
+    const guard = 'if (blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim"))) return;';
+    const at = src.indexOf(guard);
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(src.indexOf("if (!scrim.hidden) {"));
+  });
+});
+
 /** The client's no-overlap placement (site/static/calendar.js): a moved
  *  entry lands at the nearest free start that fits its whole length. */
 describe("no-overlap fit (calendar.js)", async () => {
