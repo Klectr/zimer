@@ -160,9 +160,13 @@ describe("layout nav drawer aria-expanded (#1622)", () => {
     expect(body.slice(btn, body.indexOf(">", btn))).toContain('aria-expanded="false"');
     const script = body.indexOf("getElementById('nav-drawer-scrim')");
     const open = body.indexOf("function open(){", script);
-    expect(body.indexOf("btn.setAttribute('aria-expanded','true');", open)).toBeGreaterThan(open);
     const close = body.indexOf("function close(refocus){", script);
-    expect(body.indexOf("btn.setAttribute('aria-expanded','false');", close)).toBeGreaterThan(close);
+    const onKey = body.indexOf("function onKey(e){", script);
+    expect(open).toBeGreaterThan(-1);
+    expect(close).toBeGreaterThan(open);
+    expect(onKey).toBeGreaterThan(close);
+    expect(body.slice(open, close)).toContain("btn.setAttribute('aria-expanded','true');");
+    expect(body.slice(close, onKey)).toContain("btn.setAttribute('aria-expanded','false');");
   });
 });
 
