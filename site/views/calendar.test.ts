@@ -155,6 +155,14 @@ describe("Week (/partial/cal/week)", () => {
     expect(html).not.toMatch(/class="wk open-/);
   });
 
+  test("every night-band toggle starts with aria-expanded=\"false\" (#1624)", () => {
+    const { views } = setup();
+    const html = views.calWeek("2026-09-20", CHI);
+    const btns = html.match(/<button[^>]*data-week-night="[^"]*"[^>]*>/g) ?? [];
+    expect(btns.length).toBe(18); /* per half: 2 axis toggles + 1 per day column */
+    for (const b of btns) expect(b).toContain('aria-expanded="false"');
+  });
+
   test("the week's stats: totals, the target bar, a Zinvoice nudge for unbilled time, and the CSV export", () => {
     const { add, views } = setup();
     add("2026-09-21T14:00:00.000Z", "2026-09-21T16:00:00.000Z");
@@ -281,6 +289,20 @@ describe("no-overlap fit (calendar.js)", async () => {
  *  line, so the grid was fit for a taller box than it ended up in and the
  *  bottom night band hung below the container; and nothing re-fit when the
  *  Week box's own height changed later. */
+describe("week night-band aria-expanded sync (calendar.js, #1624)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  test("syncNightBtns mirrors the open-early/open-late classes onto every toggle for the half", () => {
+    const body = src.slice(src.indexOf("function syncNightBtns(w)"), src.indexOf("function syncWeek()"));
+    expect(body).toContain('w.classList.contains("open-" + h)');
+    expect(body).toContain('b.setAttribute("aria-expanded", String(open))');
+  });
+  test("the band click handler and loadWeek both sync after toggling", () => {
+    expect(src).toContain('w.classList.toggle("open-" + wn.dataset.weekNight); syncNightBtns(w);');
+    const load = src.slice(src.indexOf("function loadWeek(sun)"), src.indexOf("function syncNightBtns(w)"));
+    expect(load).toContain('w.classList.toggle("open-late", !!late); syncNightBtns(w);');
+  });
+});
+
 describe("week fit ordering (calendar.js, #1607)", async () => {
   const src = await Bun.file("site/static/calendar.js").text();
   test("loadWeek syncs the header before fitting the grid", () => {
