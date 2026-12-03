@@ -376,6 +376,20 @@ describe("tkConfirm focus restore (#513)", () => {
     expect((g.document._listeners["keydown"] || []).length).toBe(0);
     trigger.remove();
   });
+  test("#1630: Escape during the fade-out is swallowed, resolve happens once", async () => {
+    const trigger = triggerInBody();
+    const p = tkConfirm("Delete this entry?");
+    const scrim = lastScrim();
+    clickFirst(dlgParts(scrim).cancel); /* fade starts */
+    const onKey = g.document._listeners["keydown"][0];
+    const e: any = { key: "Escape", defaultPrevented: false, preventDefault() { this.defaultPrevented = true; } };
+    onKey(e); /* settled guard: no second close, no leak */
+    expect(e.defaultPrevented).toBe(true);
+    expect(await p).toBe(false);
+    expect(trigger.focusCount).toBe(1);
+    expect(scrim.removed).toBe(true);
+    trigger.remove();
+  });
   test("detached trigger is skipped without throwing", async () => {
     const trigger: any = fakeDomEl("button"); /* never appended to body */
     g.document.activeElement = trigger;

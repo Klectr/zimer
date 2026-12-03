@@ -96,13 +96,14 @@
            dialog over the fading one. */
         setTimeout(function () {
           doc.removeEventListener("keydown", onKey, true);
-          /* #513: hand focus back to the trigger. The re-dispatched confirm
-             click may swap the trigger out of the DOM — the contains guard
-             keeps the restore a harmless no-op then. */
-          if (opener && typeof opener.focus === "function" && doc.contains(opener)) opener.focus();
           confirmOpen = false;
           scrim.remove();
           resolve(result);
+          /* #513: hand focus back to the trigger, last, so a throwing
+             focus() can never strand the teardown above. The re-dispatched
+             confirm click may swap the trigger out of the DOM — the
+             contains guard keeps the restore a harmless no-op then. */
+          if (opener && typeof opener.focus === "function" && doc.contains(opener)) opener.focus();
         }, 220);
       }
       function onKey(e) {
