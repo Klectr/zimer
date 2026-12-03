@@ -35,12 +35,14 @@ export function navDrawer(o: { rows: NavDrawerRow[]; extraHtml?: string }): stri
     var drawerGen=0;
     function open(){
       open_=true; drawerGen++;
+      btn.setAttribute('aria-expanded','true');
       scrim.hidden=false; void scrim.offsetWidth; scrim.classList.add('open');
       document.addEventListener('keydown',onKey,true);
       var first=scrim.querySelector('.nav-drawer-row'); if(first) first.focus();
     }
     function close(refocus){
       if(!open_) return; open_=false; drawerGen++;
+      btn.setAttribute('aria-expanded','false');
       scrim.classList.remove('open');
       document.removeEventListener('keydown',onKey,true);
       var gen=drawerGen, done=false, finish=function(){ if(done||gen!==drawerGen) return; done=true; scrim.hidden=true; };

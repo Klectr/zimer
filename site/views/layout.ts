@@ -178,7 +178,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
     <div class="ui-shell-main">
       <header class="ui-mobile-head" data-enter="1">
         ${logoLockup()}
-        ${iconButton({ icon: "menu", label: "Open menu", id: "appbar-menu-btn", tip: null, attrs: `aria-haspopup="dialog"` })}
+        ${iconButton({ icon: "menu", label: "Open menu", id: "appbar-menu-btn", tip: null, attrs: `aria-haspopup="dialog" aria-expanded="false"` })}
       </header>
       ${/* #923: trial-expiry nudge — strip at the top of the content column;
            the thunk resolves the hosted trial state per user. */ trialBanner ? trialBanner() : ""}
