@@ -34,6 +34,18 @@ describe("legacy snapshot compat", () => {
   });
 });
 
+describe("nav drawer current row (#1643)", () => {
+  test("the active drawer row mirrors the sidebar's active treatment", () => {
+    const row = css.match(/\.nav-drawer-row\.is-active \{[^}]*\}/);
+    expect(row).not.toBeNull();
+    expect(row![0]).toContain("background: var(--color-primary-bg)");
+    expect(row![0]).toContain("color: var(--color-text)");
+    const icon = css.match(/\.nav-drawer-row\.is-active svg \{[^}]*\}/);
+    expect(icon).not.toBeNull();
+    expect(icon![0]).toContain("color: var(--color-primary)");
+  });
+});
+
 describe("native picker indicators (#1220)", () => {
   test("datalist, date, time and datetime-local indicators are hidden", () => {
     expect(css).toContain('input[list]::-webkit-calendar-picker-indicator');
