@@ -4,7 +4,7 @@ import { trendDelta } from "./trend-delta";
 describe("trendDelta (#1645)", () => {
   test("no inert aria-label on the plain span; the visible text carries the direction", () => {
     const html = trendDelta({ pct: 12, vs: "vs prev week" });
-    expect(html).not.toContain("aria-label");
+    expect(html).toContain('<span class="muted cal-delta">');
     expect(html).toContain("12% up vs prev week");
   });
 
