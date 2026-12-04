@@ -8,12 +8,13 @@ type IconName = Parameters<typeof icon>[0];
  *  a scrim tap, a swipe toward the edge, or any row closes it. Render it as a
  *  direct body child (#355 stacking context). */
 export type NavDrawerRow =
-  | { icon: IconName; label: string; href: string }
+  | { icon: IconName; label: string; href: string; current?: boolean }
   | { icon: IconName; label: string; postAction: string };
 
 export function navDrawerRow(r: NavDrawerRow): string {
   const inner = `${icon(r.icon)}<span>${esc(r.label)}</span>`;
-  if ("href" in r) return `<a class="nav-drawer-row" href="${esc(r.href)}">${inner}</a>`;
+  if ("href" in r)
+    return `<a class="nav-drawer-row${r.current ? " is-active" : ""}" href="${esc(r.href)}"${r.current ? ` aria-current="page"` : ""}>${inner}</a>`;
   return `<form method="POST" action="${esc(r.postAction)}" class="nav-drawer-logout">
         <button class="nav-drawer-row" type="submit">${inner}</button>
       </form>`;

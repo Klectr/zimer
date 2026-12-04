@@ -191,7 +191,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   ${/* #355: the settings scrim is a direct body child — inside the app bar it
        would be trapped in the header's stacking context and paint below the
        bottom navigation bar. The entry edit scrim rides along for the same
-       reason (#903), and so does the #949 navigation drawer. */ appNavDrawer(demoRow ? demoRow() : "")}${toastTrigger()}${clientDayScript()}${entryDialog()}
+       reason (#903), and so does the #949 navigation drawer. */ appNavDrawer(demoRow ? demoRow() : "", active === "settings")}${toastTrigger()}${clientDayScript()}${entryDialog()}
   </body>
   </html>`;
   }
@@ -319,10 +319,10 @@ function shellActions(): string {
     are undiscoverable on touch. Rendered as a direct body child (#355
     stacking context). Desktop never shows the hamburger, so the drawer is
     unreachable there. */
-function appNavDrawer(demoRowHtml: string = ""): string {
+function appNavDrawer(demoRowHtml: string = "", settingsCurrent: boolean = false): string {
   return navDrawer({
     rows: [
-      { icon: "settings", label: "Settings", href: "/settings" },
+      { icon: "settings", label: "Settings", href: "/settings", current: settingsCurrent },
       { icon: "logout", label: "Log out", postAction: "/logout" },
     ],
     extraHtml: demoRowHtml,
