@@ -191,6 +191,12 @@ describe("calendar page", () => {
     expect(html).toContain('id="cal-scrim"');
   });
 
+  test("the focusable Day timeline carries a group role, so its label is announced (#1639)", () => {
+    const { views } = setup();
+    const html = views.calendarPage();
+    expect(html).toContain('<div class="tl" tabindex="0" role="group" aria-label="Timeline of days">');
+  });
+
   test("?view=week opens the Week, and a day or week carries through", () => {
     const { views } = setup();
     const wk = views.calendarPage({ view: "week", week: "2026-09-20" });

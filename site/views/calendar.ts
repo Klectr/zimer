@@ -451,7 +451,7 @@ export function createCalendarViews(deps: CalendarViewDeps) {
       </div>
       ${workspaceEmpty(db) ? calFirstRun() : ""}
       <section class="cal-panel" data-panel="day"${view === "day" ? "" : " hidden"}>
-        <div class="tl" tabindex="0" aria-label="Timeline of days"><div class="tl-track"></div></div>
+        <div class="tl" tabindex="0" role="group" aria-label="Timeline of days"><div class="tl-track"></div></div>
       </section>
       <section class="cal-panel" data-panel="week"${view === "week" ? "" : " hidden"}><div class="wk-host"></div></section>
     </div>
