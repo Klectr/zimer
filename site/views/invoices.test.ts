@@ -1168,3 +1168,22 @@ describe("detail timeline records the send", () => {
     expect(views([]).invoiceDetailBody(detailInv("sent", null) as any, "http://x")).not.toContain("— Sent");
   });
 });
+
+/** #1209: a fixed (flat-charge) line shows a dash for Hours and Rate. */
+describe("fixed charge lines (#1209)", () => {
+  const items = [
+    { description: "Work", hours: 2, rate: 50, amount: 100, date_from: "2026-09-21", date_to: "2026-09-26", kind: "hourly" },
+    { description: "Claude stipend", hours: 0, rate: 0, amount: 100, date_from: null, date_to: null, kind: "fixed" },
+  ];
+  test("the sheet prints a dash for a fixed line's hours and rate, and the total adds it", () => {
+    const html = views([]).invoiceSheet({ ...detailInv("sent", null), items } as any);
+    expect(html).toContain('<td class="num inv-hours inv-fixed">—</td>');
+    expect(html).toContain('<td class="num inv-rate inv-fixed">—</td>');
+    expect(html).toContain("Claude stipend");
+    expect(html).toContain("$200.00");
+  });
+  test("the PDF input marks the fixed line", () => {
+    const pdf = views([]).invoicePdfInput({ ...detailInv("sent", null), items } as any, "");
+    expect(pdf.items.map((i: any) => i.fixed)).toEqual([false, true]);
+  });
+});

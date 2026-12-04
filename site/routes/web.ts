@@ -57,6 +57,7 @@ export interface WebTenant {
   clientSelection: (raw: string | null) => ClientSel | null;
   clientDialogBody: (sel: ClientSel) => string;
   clientDialogProjects: (sel: ClientSel, error?: string) => string;
+  clientDialogCharges: (clientId: number, error?: string) => string; /* #1209 */
   manageListsOob: () => string;
   bizProfileSection: () => string;
   dailyTargetSection: () => string; /* #908 */
@@ -83,6 +84,7 @@ export interface WebTenant {
   unbilledEntries: (clientId: number, from: string, to: string) => any[];
   groupToLineItems: (entries: any[], rate: number) => any[];
   clientRestFrom: (clientId: number) => string | null;
+  clientCharges: (clientId: number) => import("../lib/types.ts").ClientCharge[]; /* #1209 */
   ensurePublicToken: (id: number) => string;
   getPublicToken: (id: number) => string | null;
   mintPublicToken: (id: number) => string;
@@ -506,13 +508,25 @@ export function createWebRouter(deps: WebDeps) {
             db, dbPath, qRunning, qOne, qRange, qInvoice, qInvoices,
             notFoundPage, errorPage,
             dashboardPage, timerPartial, todayPartial, todayStatsPartial, calDays, calWeek,
-            calendarPage, editPage, editEntryDialog, managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml, invoicesPage, invoiceNewPage, invoiceListRegion,
+            calendarPage, editPage, editEntryDialog, managePage, clientSelection, clientDialogBody, clientDialogProjects, clientDialogCharges, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml, invoicesPage, invoiceNewPage, invoiceListRegion,
             defaultNewInvParams, invoiceStep2, invoiceDetailBody, invoiceListOob, invoiceDoc, publicInvoicePage,
             getInvoice, invoiceTotals,
             nextInvoiceNumber, stripeLinkFor, unbilledEntries,
-            groupToLineItems, clientRestFrom, ensurePublicToken, getPublicToken, mintPublicToken,
+            groupToLineItems, clientRestFrom, clientCharges, ensurePublicToken, getPublicToken, mintPublicToken,
             invoicePdfInput, freezeInvoiceSnapshots,
           } = tenant;
+
+          /* #1209: the client's recurring charges join the wizard preview as
+             fixed lines after the grouped time — each stays editable and
+             uncheckable for this one Zinvoice. With no unbilled time the
+             charges alone still make a Zinvoice (the empty message stays). */
+          function withCharges(clientId: number, preview: { items: any[]; emptyMsg?: string; rounding?: number }) {
+            const charges = clientCharges(clientId).map(c => ({
+              kind: "fixed", description: c.description, hours: 0, rate: 0, amount: round2(c.amount),
+              entry_ids: [], date_from: null, date_to: null,
+            }));
+            return charges.length ? { ...preview, items: [...preview.items, ...charges] } : preview;
+          }
 
           /* #1048: the "invoice the rest" To date — the latest of today, the
              client's latest unbilled day, and From itself, so the range never
@@ -1066,6 +1080,7 @@ export function createWebRouter(deps: WebDeps) {
           db.transaction(() => {
             db.query("UPDATE projects SET client_id = NULL WHERE client_id = ?").run(Number(m[1]));
             db.query("UPDATE invoices SET client_id = NULL WHERE client_id = ?").run(Number(m[1]));
+            db.query("DELETE FROM client_charges WHERE client_id = ?").run(Number(m[1])); /* #1209 */
             db.query("DELETE FROM clients WHERE id = ?").run(Number(m[1]));
           })();
           /* HTMX (the client dialog): no reload — the client table and counts
@@ -1074,6 +1089,35 @@ export function createWebRouter(deps: WebDeps) {
           if (isHtmx(req))
             return html(manageListsOob(), 200, { "HX-Trigger": hxTrigger({ "tk-toast": `${doomed.name} deleted` }) });
           /* #367: plain POST — the selection is gone, so land on the bare list. */
+          return new Response(null, { status: 302, headers: { Location: "/manage" } });
+        }
+        /* #1209: recurring client charges — add from the client dialog's
+           Charges tab, remove per row. Same HTMX shape as projects: the
+           block re-renders; an invalid add answers 422 with the error
+           inline (the manage page's beforeSwap hook swaps it); plain posts
+           keep 400 and land on /manage. */
+        m = path.match(/^\/clients\/(\d+)\/charges$/);
+        if (m && method === "POST") {
+          const clientId = existingClientId(db, m[1]);
+          if (clientId === null)
+            return new Response("Client not found.", { status: 404, headers: { "HX-Trigger": JSON.stringify({ "tk-toast": "That client no longer exists" }) } });
+          const form = await req.formData();
+          const description = String(form.get("description") || "").trim();
+          const amountRaw = nonNegativeRate(form.get("amount"));
+          const fail = (msg: string) => isHtmx(req) ? html(clientDialogCharges(clientId, msg), 422) : new Response(msg, { status: 400 });
+          if (!description) return fail("Charge description is required.");
+          if (amountRaw === null || !Number.isFinite(round2(amountRaw)) || round2(amountRaw) <= 0)
+            return fail("Charge amount must be a number above 0.");
+          db.query("INSERT INTO client_charges (client_id, description, amount) VALUES (?, ?, ?)").run(clientId, description, round2(amountRaw));
+          if (isHtmx(req)) return html(clientDialogCharges(clientId));
+          return new Response(null, { status: 302, headers: { Location: "/manage" } });
+        }
+        m = path.match(/^\/client-charges\/(\d+)\/delete$/);
+        if (m && method === "POST") {
+          const c = db.query("SELECT client_id FROM client_charges WHERE id = ?").get(Number(m[1])) as { client_id: number } | null;
+          if (!c) return new Response("Charge not found.", { status: 404, headers: { "HX-Trigger": JSON.stringify({ "tk-toast": "That charge no longer exists" }) } });
+          db.query("DELETE FROM client_charges WHERE id = ?").run(Number(m[1]));
+          if (isHtmx(req)) return html(clientDialogCharges(c.client_id));
           return new Response(null, { status: 302, headers: { Location: "/manage" } });
         }
         if (path === "/projects" && method === "POST") {
@@ -1159,9 +1203,9 @@ export function createWebRouter(deps: WebDeps) {
             const days = termsDays(termsKey(c.payment_terms, getMeta(db, "business_payment_terms")));
             if (days !== null) p.due_date = addDays(p.issue_date, days);
             const entries = unbilledEntries(Number(c.id), f, t);
-            const preview = entries.length
+            const preview = withCharges(Number(c.id), entries.length
               ? { items: groupToLineItems(entries, Number(p.rate) || 0), rounding: 5 }
-              : { items: [], emptyMsg: "No unbilled, finished entries on this client's projects in that range." };
+              : { items: [], emptyMsg: "No unbilled, finished entries on this client's projects in that range." });
             return { p, preview };
           }
           const cid = sp.get("client_id");
@@ -1270,9 +1314,9 @@ export function createWebRouter(deps: WebDeps) {
             return previewFail("Due date must be a valid date (YYYY-MM-DD).");
           if (previewDue) p.due_date = previewDue;
           const entries = unbilledEntries(previewClientId, p.from + "T00:00:00", p.to + "T00:00:00");
-          const preview = !entries.length
+          const preview = withCharges(previewClientId, !entries.length
             ? { items: [], emptyMsg: "No unbilled, finished entries on this client's projects in that range." }
-            : { items: groupToLineItems(entries, previewRate), rounding: 5 };
+            : { items: groupToLineItems(entries, previewRate), rounding: 5 });
           if (preview.items.some(it => !Number.isFinite(it.amount)))
             return previewFail("Rate must be a number at or above 0.");
           if (isHtmx(req)) return html(invoiceStep2(p, preview)); // #71: swap step 2 in place
@@ -1303,9 +1347,21 @@ export function createWebRouter(deps: WebDeps) {
           const groups = Number(form.get("groups") || 0);
           if (!Number.isInteger(groups) || groups < 0 || groups > 1000)
             return new Response("Line item count must be a whole number from 0 to 1000.", { status: 400 });
-          const items: { description: string; hours: number; rate: number; amount: number; entry_ids: number[]; date_from: string | null; date_to: string | null }[] = [];
+          const items: { kind: "hourly" | "fixed"; description: string; hours: number; rate: number; amount: number; entry_ids: number[]; date_from: string | null; date_to: string | null }[] = [];
           let totalEntryIds = 0;
           for (let i = 0; i < groups; i++) {
+            /* #1209: a fixed line is a flat charge — no hours, rate, entries
+               or dates; only a description and an amount. A blank or zero
+               amount drops the row, as zero hours drop an hourly one. */
+            if (String(form.get(`g${i}_kind`) || "") === "fixed") {
+              const amountRaw = nonNegativeRate(form.get(`g${i}_amount`));
+              if (amountRaw === null || !Number.isFinite(round2(amountRaw)))
+                return new Response("Charge amount must be a number at or above 0.", { status: 400 });
+              const amount = round2(amountRaw);
+              if (amount <= 0) continue;
+              items.push({ kind: "fixed", description: String(form.get(`g${i}_desc`) || "Charge"), hours: 0, rate: 0, amount, entry_ids: [], date_from: null, date_to: null });
+              continue;
+            }
             const hours = round2(Number(form.get(`g${i}_hours`) || 0));
             const ids = String(form.get(`g${i}_ids`) || "").split(",").map(Number).filter(n => n > 0);
             /* #1444: non-finite hours (NaN from garbage, Infinity) drop the
@@ -1343,6 +1399,7 @@ export function createWebRouter(deps: WebDeps) {
             if (dateToRaw && !dateTo)
               return new Response("Date to must be a valid date (YYYY-MM-DD).", { status: 400 });
             items.push({
+              kind: "hourly",
               /* #668: manual rows carry no entry ids (one-time work with no
                  tracked time) — their description defaults to "Item" while
                  auto rows keep the "Time" default. */
@@ -1393,11 +1450,11 @@ export function createWebRouter(deps: WebDeps) {
                  dueDate, taxRate, String(form.get("notes") || ""),
                  String(form.get("internal_notes") || ""), periodFrom, periodTo) as any;
           const insItem = db.query(
-            "INSERT INTO invoice_items (invoice_id, description, hours, rate, amount, date_from, date_to) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            "INSERT INTO invoice_items (invoice_id, description, hours, rate, amount, date_from, date_to, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
           const linkEntry = db.query("UPDATE time_entries SET invoice_id = ? WHERE id = ?");
           db.transaction(() => {
             for (const it of items) {
-              insItem.run(inv.id, it.description, it.hours, it.rate, it.amount, it.date_from, it.date_to);
+              insItem.run(inv.id, it.description, it.hours, it.rate, it.amount, it.date_from, it.date_to, it.kind);
               for (const eid of it.entry_ids) linkEntry.run(inv.id, eid);
             }
           })();

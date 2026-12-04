@@ -5,7 +5,7 @@
 import { entryDay } from "../lib/wall.ts";
 import { INVOICE_ZONE } from "../lib/domain.ts";
 import type { Database, Statement } from "bun:sqlite";
-import { addDays, daysBetween, durationSeconds, esc, fmtDur, money, round2, shortDateRange, shortDateRangeYear, shortYmd, clientTermsDescription, termsDays, termsKey, todayStr, utcWeekday } from "../lib/format.ts";
+import { addDays, daysBetween, durationSeconds, esc, fmtDur, isFixedItem, money, round2, shortDateRange, shortDateRangeYear, shortYmd, clientTermsDescription, termsDays, termsKey, todayStr, utcWeekday } from "../lib/format.ts";
 import { icon } from "../lib/icons.ts";
 import { staticUrl } from "../lib/static-assets.ts";
 import { getMeta } from "../db.ts";
@@ -324,7 +324,7 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
     return wizardPreviewCard({
       number: p.number,
       chipHtml: invBadge({ status: "draft" }),
-      lines: preview ? preview.items.map(it => ({ label: `${it.description} — ${fmtBillHours(it.hours)} h`, amount: money(it.amount) })) : [],
+      lines: preview ? preview.items.map(it => ({ label: isFixedItem(it) ? it.description : `${it.description} — ${fmtBillHours(it.hours)} h`, amount: money(it.amount) })) : [],
       total: money(t.total),
       dueDate: p.due_date, issueDate: p.issue_date, taxRate: p.tax_rate,
       notes: p.notes, internalNotes: p.internal_notes,
@@ -376,6 +376,8 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
         description: it.description, hours: it.hours, rate: it.rate, amount: money(it.amount),
         dateFrom: it.date_from || "", dateTo: it.date_to || "",
         dateLabel: shortDateRange(it.date_from, it.date_to), entryIds: it.entry_ids,
+        /* #1209: preview fixed lines are the client's recurring charges */
+        ...(isFixedItem(it) ? { kind: "fixed" as const, recurring: true } : {}),
       })),
     });
     if (embedded) return section;
@@ -454,8 +456,11 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
       <tr>
         <td class="inv-date">${esc(shortDateRange(it.date_from, it.date_to))}</td>
         <td class="desc">${esc(it.description)}</td>
-        <td class="num inv-hours${it.hours === 1 ? " inv-hours-1" : ""}">${fmtBillHours(it.hours)}</td>
-        <td class="num inv-rate">${money(it.rate)}</td>
+        ${isFixedItem(it) /* #1209: a flat charge has no hours or rate */
+          ? `<td class="num inv-hours inv-fixed">—</td>
+        <td class="num inv-rate inv-fixed">—</td>`
+          : `<td class="num inv-hours${it.hours === 1 ? " inv-hours-1" : ""}">${fmtBillHours(it.hours)}</td>
+        <td class="num inv-rate">${money(it.rate)}</td>`}
         <td class="num inv-amount">${money(it.amount)}</td>
       </tr>`).join("");
     const client = inv.client_name ? esc(inv.client_name) : "<em>No client</em>";
@@ -581,6 +586,7 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
       items: inv.items.map(it => ({
         description: it.description, hours: it.hours, rate: it.rate, amount: it.amount,
         dateFrom: it.date_from ?? null, dateTo: it.date_to ?? null, /* #243 */
+        fixed: isFixedItem(it), /* #1209 */
       })),
       subtotal: t.subtotal, tax: t.tax, taxRate: inv.tax_rate, total: t.total,
       notes: inv.notes,
@@ -718,8 +724,8 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
         items: inv.items.map(it => ({
           dateRange: shortDateRange(it.date_from, it.date_to),
           description: it.description,
-          hours: fmtBillHours(it.hours),
-          rate: money(it.rate),
+          hours: isFixedItem(it) ? "—" : fmtBillHours(it.hours), /* #1209 */
+          rate: isFixedItem(it) ? "—" : money(it.rate),
           amount: money(it.amount),
         })),
         totals,

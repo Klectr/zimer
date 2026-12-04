@@ -38,7 +38,7 @@ function setup() {
     getInvoice: (id: number) => db.query("SELECT * FROM invoices WHERE id = ?").get(id) as any,
     invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
     nextInvoiceNumber: () => "INV-0003", stripeLinkFor: async () => ({}),
-    unbilledEntries: () => [], groupToLineItems: () => [], clientRestFrom: () => null,
+    unbilledEntries: () => [], groupToLineItems: () => [], clientRestFrom: () => null, clientCharges: () => [],
     ensurePublicToken: () => "", getPublicToken: () => null, mintPublicToken: () => "",
     invoicePdfInput: () => ({} as any), freezeInvoiceSnapshots: () => {},
   };

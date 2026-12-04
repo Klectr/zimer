@@ -58,7 +58,7 @@ function setupHosted() {
     stripeLinkFor: async () => ({}),
     unbilledEntries: () => [],
     groupToLineItems: () => [],
-    clientRestFrom: () => null,
+    clientRestFrom: () => null, clientCharges: () => [],
     ensurePublicToken: () => "",
     getPublicToken: () => null,
     mintPublicToken: () => "",

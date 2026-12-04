@@ -101,6 +101,17 @@ catch { /* column already gone */ }
 /* Issue #195: recurring invoices removed — drop the orphaned table so
    existing databases are cleaned up. */
 db.exec(`DROP TABLE IF EXISTS recurring_schedules;`);
+  /* Issue #1209: recurring flat charges per client (e.g. a $100
+     subscription stipend). Each active row pre-fills a fixed line on every
+     new Zinvoice for that client; deleting the row stops it. */
+  db.exec(`CREATE TABLE IF NOT EXISTS client_charges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    client_id INTEGER NOT NULL REFERENCES clients(id) ON DELETE CASCADE,
+    description TEXT NOT NULL,
+    amount REAL NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_client_charges_client ON client_charges(client_id);`);
   /* Milestone 11: meta table backing demo onboarding (see lib/demo.ts). */
   db.exec(`CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);`);
 
@@ -154,6 +165,10 @@ db.exec(`DROP TABLE IF EXISTS recurring_schedules;`);
        drafts and on Zinvoices sent before it was recorded — surfaces fall
        back to the issue date and say "Issued", never inventing a send. */
     ["invoices", "sent_at", "TEXT"],
+    /* Issue #1209: line kind — 'hourly' (hours x rate) or 'fixed' (a flat
+       charge: hours 0, rate 0, amount = the charge). Default keeps every
+       existing line hourly. */
+    ["invoice_items", "kind", "TEXT NOT NULL DEFAULT 'hourly'"],
   ] as const) {
     try { db.exec(`ALTER TABLE ${tbl} ADD COLUMN ${col} ${def}`); }
     catch { /* column already exists */ }

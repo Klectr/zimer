@@ -39,7 +39,7 @@ function setup(billingSectionHtml?: (req: Request) => string, opts?: { hosted?: 
     nextInvoiceNumber: () => "INV-0001",
     stripeLinkFor: async () => ({}),
     unbilledEntries: () => [], groupToLineItems: () => [],
-    clientRestFrom: () => null, ensurePublicToken: () => "",
+    clientRestFrom: () => null, clientCharges: () => [], ensurePublicToken: () => "",
     getPublicToken: () => null, mintPublicToken: () => "",
     invoicePdfInput: () => ({} as any),
     freezeInvoiceSnapshots: () => {},

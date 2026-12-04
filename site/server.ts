@@ -112,7 +112,7 @@ function buildTenantTree(bundle: DbBundle, dbPath: string): WebTenant & ApiTenan
     () => appearanceKey(getMeta(db, "appearance")));
 
   const {
-    getInvoice, invoiceTotals, nextInvoiceNumber, stripeLinkFor,
+    getInvoice, invoiceTotals, nextInvoiceNumber, stripeLinkFor, clientCharges,
     unbilledEntries, groupToLineItems, clientRestFrom, unbilledByClient,
     projectOptions, projectOptionRows, weekTargetBar,
     ensurePublicToken, getPublicToken, mintPublicToken,
@@ -126,7 +126,7 @@ function buildTenantTree(bundle: DbBundle, dbPath: string): WebTenant & ApiTenan
     db, qOne, qRange, entrySelect: ENTRY_SELECT, layout, projectOptionRows, weekTargetBar,
     dayTargetSecs: () => dayTargetSecs(db), /* #908 */
   });
-  const { managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml } =
+  const { managePage, clientSelection, clientDialogBody, clientDialogProjects, clientDialogCharges, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml } =
     createManageViews({ db, layout, unbilledByClient, isOverdue });
   const {
     invoicesPage, defaultNewInvParams, invoiceNewPage, invoiceStep2, invoiceSheet,
@@ -161,11 +161,11 @@ function buildTenantTree(bundle: DbBundle, dbPath: string): WebTenant & ApiTenan
     notFoundPage, errorPage,
     dashboardPage, timerPartial, todayPartial, todayStatsPartial, calDays, calWeek,
     calendarPage, editPage, editEntryDialog,
-    managePage, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml,
+    managePage, clientSelection, clientDialogBody, clientDialogProjects, clientDialogCharges, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml,
     invoicesPage, invoiceNewPage, defaultNewInvParams, invoiceStep2, invoiceDetailBody, invoiceListOob, invoiceListRegion, invoiceDoc, publicInvoicePage,
     getInvoice, invoiceTotals,
     nextInvoiceNumber, stripeLinkFor, unbilledEntries,
-    groupToLineItems, clientRestFrom, ensurePublicToken, getPublicToken, mintPublicToken,
+    groupToLineItems, clientRestFrom, clientCharges, ensurePublicToken, getPublicToken, mintPublicToken,
     invoicePdfInput, freezeInvoiceSnapshots, /* #301 */
     revenueSnapshot,
   };

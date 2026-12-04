@@ -4,7 +4,7 @@
  *  projects, and its delete action. */
 
 import type { Database } from "bun:sqlite";
-import { CLIENT_SWATCHES, clientColor, durationSeconds, esc, fmtDur, PAYMENT_TERMS, round2, schemeColor, termsDescription, termsKey, todayStr } from "../lib/format.ts";
+import { CLIENT_SWATCHES, clientColor, durationSeconds, esc, fmtDur, money, PAYMENT_TERMS, round2, schemeColor, termsDescription, termsKey, todayStr } from "../lib/format.ts";
 import type { PaymentTermsKey } from "../lib/format.ts";
 import { icon } from "../lib/icons.ts";
 import { APPEARANCES, THEMES, appearanceKey, themeKey } from "../lib/theme.ts"; /* #884, light mode */
@@ -286,6 +286,36 @@ export function createManageViews(deps: ManageViewDeps) {
       (sel.kind === "client" ? tabCount(CD_TABS, "projects", projectsOf(sel).length, true) : "");
   }
 
+  /* #1209: a client's recurring flat charges — each pre-fills a fixed line
+     on every new Zinvoice for this client. Add form + list, like Projects. */
+  function chargesOf(clientId: number): { id: number; description: string; amount: number }[] {
+    return db.query("SELECT id, description, amount FROM client_charges WHERE client_id = ? ORDER BY id").all(clientId) as any[];
+  }
+
+  const chargeRow = (c: { id: number; description: string; amount: number }) => clientRow({
+    name: c.description,
+    meta: `${money(c.amount)} · every Zinvoice`,
+    actions: `<form method="post" action="/client-charges/${c.id}/delete" class="inline" hx-post="/client-charges/${c.id}/delete" hx-target="#client-dialog-charges" hx-swap="outerHTML">${iconButton({ icon: "delete", label: `Remove charge ${c.description}`, tip: "Remove charge", danger: true, type: "submit", attrs: `data-confirm="Remove this charge? Zinvoices already created keep it." data-confirm-label="Remove charge"` })}</form>`,
+  });
+
+  function chargesBlock(clientId: number, error?: string): string {
+    return `<div id="client-dialog-charges">
+      ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ""}
+      <p class="ui-settings-note">Flat amounts added to every new Zinvoice for this client. You can uncheck one on a single Zinvoice.</p>
+      <form method="post" action="/clients/${clientId}/charges" class="ui-add-project-form" hx-post="/clients/${clientId}/charges" hx-target="#client-dialog-charges" hx-swap="outerHTML">
+        <div class="ui-add-project-grow">${textField({ id: "cc-desc", label: "Description", name: "description", required: true, placeholder: "e.g. Software stipend" })}</div>
+        <div class="cd-rate">${textField({ id: "cc-amount", label: "Amount", name: "amount", type: "number", required: true, min: "0.01", step: "0.01", prefix: "$" })}</div>
+        ${iconButton({ icon: "add", label: "Add charge", type: "submit" })}
+      </form>
+      ${list({ rows: chargesOf(clientId).map(chargeRow), scroll: true, emptyText: "No recurring charges." })}
+    </div>`;
+  }
+
+  /* Route responses to charge add/remove: the block plus the tab count. */
+  function clientDialogCharges(clientId: number, error?: string): string {
+    return chargesBlock(clientId, error) + tabCount(CD_TABS, "charges", chargesOf(clientId).length, true);
+  }
+
   function clientDialogBody(sel: ClientSel): string {
     if (sel.kind === "none") {
       return `<div data-client-name="No client">${projectsBlock(sel)}</div>`;
@@ -299,11 +329,13 @@ export function createManageViews(deps: ManageViewDeps) {
         items: [
           { id: "billing", label: "Billing" },
           { id: "projects", label: "Projects", count: projectsOf(sel).length },
+          { id: "charges", label: "Charges", count: chargesOf(c.id).length }, /* #1209 */
           { id: "contact", label: "Contact" },
         ],
       }) +
       clientSettingsForm(c) +
       tabPanel({ id: CD_TABS, item: "projects", selected: false, content: projectsBlock(sel) }) +
+      tabPanel({ id: CD_TABS, item: "charges", selected: false, content: chargesBlock(c.id) }) +
       `<div class="cd-foot">
         <form method="post" action="/clients/${c.id}/delete" hx-post="/clients/${c.id}/delete" hx-swap="none">
           ${button({ label: "Delete client", variant: "ghost", danger: true, type: "submit", attrs: 'data-confirm="Delete this client? Its projects move to No client." data-confirm-label="Delete client"' })}
@@ -452,7 +484,7 @@ export function createManageViews(deps: ManageViewDeps) {
           var cfg=e.detail.requestConfig||{};
           var pi=e.detail.pathInfo||{};
           var p=pi.requestPath||cfg.path||"";
-          if(e.detail.xhr && e.detail.xhr.status===422 && (cfg.verb||"").toLowerCase()==="post" && (/\\/clients\\/\\d+\\/settings$/.test(p) || /\\/projects$/.test(p))){
+          if(e.detail.xhr && e.detail.xhr.status===422 && (cfg.verb||"").toLowerCase()==="post" && (/\\/clients\\/\\d+\\/settings$/.test(p) || /\\/projects$/.test(p) || /\\/clients\\/\\d+\\/charges$/.test(p))){
             e.detail.shouldSwap = true;
             e.detail.isError = false;
           }
@@ -600,5 +632,5 @@ export function createManageViews(deps: ManageViewDeps) {
       </div>`, "settings");
   }
 
-  return { managePage, clientTableCard, clientSelection, clientDialogBody, clientDialogProjects, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml };
+  return { managePage, clientTableCard, clientSelection, clientDialogBody, clientDialogProjects, clientDialogCharges, manageListsOob, bizProfileSection, dailyTargetSection, dailyTargetControl, preferencesSection, clientSettingsForm, settingsPage, themeSectionHtml, themeDotsHtml, appearanceControlHtml };
 }

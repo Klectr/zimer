@@ -33,7 +33,8 @@ whatever URL you self-host (localhost, home server, VPS — runtime host permiss
 - `projects(id, client_id, name)`
 - `time_entries(id, project_id, description, start_time, end_time, invoice_id)` — `end_time NULL` = running; `invoice_id` marks billed entries
 - `invoices(id, client_id, number UNIQUE, issue_date, due_date, status, tax_rate, notes, template)` — status: draft → sent → paid; `template` picks the PDF/HTML render (classic default); `stripe_payment_link` holds the Stripe payment URL; `paid_via_stripe` flags webhook-paid invoices
-- `invoice_items(id, invoice_id, description, hours, rate, amount)` — snapshot at creation so sent invoices never change
+- `invoice_items(id, invoice_id, description, hours, rate, amount, kind)` — snapshot at creation so sent invoices never change; `kind` is `hourly` or `fixed` (flat charge: hours 0, rate 0, amount = the charge)
+- `client_charges(id, client_id, description, amount)` — recurring flat charges, pre-filled as fixed lines on every new Zinvoice for that client (#1209)
 
 ## API contract (all under `/api`, Bearer token)
 
@@ -47,7 +48,8 @@ whatever URL you self-host (localhost, home server, VPS — runtime host permiss
 - `GET/POST /api/projects`, `DELETE /api/projects/:id`
 - `GET /api/invoices` → `invoice[]` (each with `subtotal`, `total`)
 - `POST /api/invoices` `{ client_id, from, to, rate?, number?, issue_date?, due_date?, tax_rate?, notes? }`
-  or `{ items: [{ description, hours, rate, entry_ids? }] }` → `201 invoice` with items + totals
+  or `{ items: [{ description, hours, rate, entry_ids? } | { kind: "fixed", description, amount }] }` → `201 invoice` with items + totals.
+  The from/to form also adds the client's recurring charges as fixed lines.
 - `GET /api/invoices/:id` → invoice with items, `subtotal`, `tax`, `total`
 - `PATCH /api/invoices/:id` `{ status }` — forward only: draft → sent → paid
 - `DELETE /api/invoices/:id` → `204` (drafts only; entries become unbilled again)

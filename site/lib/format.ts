@@ -292,3 +292,8 @@ export function validYmd(value: unknown): string | null {
   const t = Date.parse(`${v}T00:00:00Z`);
   return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== v ? null : v;
 }
+
+/** #1209: a fixed (flat-charge) invoice line has no hours or rate to show. */
+export function isFixedItem(it: { kind?: string | null }): boolean {
+  return it.kind === "fixed";
+}

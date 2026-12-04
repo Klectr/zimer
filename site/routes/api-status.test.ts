@@ -24,7 +24,7 @@ function setup() {
     qRange: bundle.qRange,
     qInvoice: bundle.qInvoice,
     qInvoices: bundle.qInvoices,
-    groupToLineItems: () => [],
+    groupToLineItems: () => [], clientCharges: () => [],
     unbilledEntries: () => [],
     getInvoice: () => null,
     invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
