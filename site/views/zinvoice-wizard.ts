@@ -66,11 +66,16 @@ export interface WizardLine {
   /** Formatted range shown in the Date column. */
   dateLabel?: string;
   entryIds: (number | string)[];
+  /** #1209: "fixed" is a flat charge — description + amount, no hours/rate. */
+  kind?: "hourly" | "fixed";
+  /** #1209: pre-filled from the client's recurring charges (dropped with the client). */
+  recurring?: boolean;
 }
 
 /** One editable line. Field names (g{i}_desc …) are what the create
  *  handler reads; hidden inputs stay inside their td (#536). */
 function wizardLineRow(l: WizardLine, i: number): string {
+  if (l.kind === "fixed") return wizardChargeRow(l, i);
   return `
         <tr>
           <td>${checkboxField({ id: `inc-${i}`, label: `Include ${l.description}`, bare: true, checked: true })}</td>
@@ -79,6 +84,21 @@ function wizardLineRow(l: WizardLine, i: number): string {
           <td><input type="number" name="g${i}_hours" value="${esc(String(l.hours))}" min="0" step="0.01" class="cell-input num" aria-label="Hours"></td>
           <td><input type="number" name="g${i}_rate" value="${esc(String(l.rate))}" min="0" step="0.01" class="cell-input num" aria-label="Rate"></td>
           <td class="num"><span class="inv-row-amount">${esc(l.amount)}</span><input type="hidden" name="g${i}_ids" value="${esc(l.entryIds.join(","))}"></td>
+        </tr>`;
+}
+
+/** #1209: a flat-charge line. Same g{i}_ names plus g{i}_kind=fixed and
+ *  g{i}_amount; Hours and Rate read "—". */
+function wizardChargeRow(l: WizardLine, i: number): string {
+  const amount = typeof l.amount === "string" ? l.amount.replace(/[$,]/g, "") : String(l.amount);
+  return `
+        <tr data-kind="fixed"${l.recurring ? " data-client-charge" : ""}>
+          <td>${checkboxField({ id: `inc-${i}`, label: `Include ${l.description}`, bare: true, checked: true })}</td>
+          <td><span class="inv-cell-dates">${l.recurring ? "Recurring" : "Charge"}</span><input type="hidden" name="g${i}_kind" value="fixed"></td>
+          <td><input type="text" name="g${i}_desc" value="${esc(l.description)}" class="cell-input" aria-label="Charge description"></td>
+          <td class="num muted">—</td>
+          <td class="num muted">—</td>
+          <td class="num"><input type="number" name="g${i}_amount" value="${esc(amount)}" min="0" step="0.01" class="cell-input num" aria-label="Charge amount"></td>
         </tr>`;
 }
 
@@ -107,7 +127,7 @@ export function wizardLinesSection(o: WizardLinesOptions): string {
           <thead>${wizardLineItemsHeadRow()}</thead>
           <tbody>${lines.map(wizardLineRow).join("")}</tbody>
         </table></div>
-        <div class="row">${button({ label: "Add manual line", icon: "add", variant: "ghost", attrs: "data-add-item" })}</div>${foot}` });
+        <div class="row">${button({ label: "Add manual line", icon: "add", variant: "ghost", attrs: "data-add-item" })}${button({ label: "Add charge", icon: "add", variant: "ghost", attrs: "data-add-charge" })}</div>${foot}` });
 }
 
 export interface WizardPreviewOptions {
@@ -224,7 +244,7 @@ export const ZINVOICE_WIZARD_SCRIPT = `<script>(function(){
         function dropClientLines(){
           form.querySelectorAll('#invoice-step2 tbody tr').forEach(function(tr){
             var ids=tr.querySelector('input[name$="_ids"]');
-            if(ids&&ids.value) tr.remove();
+            if((ids&&ids.value)||(tr.dataset&&tr.dataset.clientCharge!==undefined)) tr.remove();
           });
           recompute();
         }
@@ -259,6 +279,14 @@ export const ZINVOICE_WIZARD_SCRIPT = `<script>(function(){
           form.querySelectorAll('#invoice-step2 tbody tr').forEach(function(tr){
             var inc=tr.querySelector('input[type="checkbox"]');
             var desc=tr.querySelector('input[name$="_desc"]');
+            var fixed=tr.querySelector('input[name$="_amount"]');
+            if(desc&&fixed){
+              var fa=Math.round((parseFloat(fixed.value)||0)*100)/100;
+              if(inc&&!inc.checked) return;
+              subtotal+=fa;
+              if(fa>0||desc.value) lines.push({label:desc.value||'Charge',amount:fa});
+              return;
+            }
             var hrs=tr.querySelector('input[name$="_hours"]');
             var rateEl=tr.querySelector('input[name$="_rate"]');
             if(!desc||!hrs||!rateEl) return;
@@ -313,6 +341,26 @@ export const ZINVOICE_WIZARD_SCRIPT = `<script>(function(){
           if(t.closest('#invoice-step2')||t.id==='inv-tax') recompute();
         });
         document.addEventListener('click',function(ev){
+          var cbtn=ev.target.closest('[data-add-charge]');
+          if(cbtn){
+            var cf=cbtn.closest('form'), cg=cf&&cf.querySelector('input[name="groups"]'), cb=cf&&cf.querySelector('#invoice-step2 tbody');
+            if(!cg||!cb) return;
+            var ci=parseInt(cg.value,10)||0;
+            var ctr=document.createElement('tr');
+            ctr.setAttribute('data-kind','fixed');
+            ctr.innerHTML=
+              '<td><label class="ui-choice" for="inc-'+ci+'"><input class="ui-checkbox" type="checkbox" id="inc-'+ci+'" checked aria-label="Include charge"></label></td>'+
+              '<td><span class="inv-cell-dates">Charge</span><input type="hidden" name="g'+ci+'_kind" value="fixed"></td>'+
+              '<td><input type="text" name="g'+ci+'_desc" class="cell-input" aria-label="Charge description"></td>'+
+              '<td class="num muted">—</td><td class="num muted">—</td>'+
+              '<td class="num"><input type="number" name="g'+ci+'_amount" min="0" step="0.01" class="cell-input num" aria-label="Charge amount"></td>';
+            cb.appendChild(ctr);
+            cg.value=String(ci+1);
+            syncActions();
+            var cd=ctr.querySelector('input[name="g'+ci+'_desc"]');
+            if(cd) cd.focus();
+            return;
+          }
           var btn=ev.target.closest('[data-add-item]');
           if(!btn) return;
           var f=btn.closest('form');

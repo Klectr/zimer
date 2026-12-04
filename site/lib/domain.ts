@@ -7,7 +7,7 @@ import { targetBar } from "../ui/target-bar.ts";
 import { randomBytes } from "node:crypto";
 import type { Database, Statement } from "bun:sqlite";
 import { addDays, durationSeconds, esc, fmtDur, round2 } from "./format.ts";
-import type { Invoice, InvoiceItem } from "./types.ts";
+import type { ClientCharge, Invoice, InvoiceItem } from "./types.ts";
 import { createPaymentLink, stripeConfigured } from "../stripe.ts";
 import { getMeta } from "../db.ts";
 import { entryDay, onWallDays, widenedWindow } from "./wall.ts";
@@ -47,6 +47,12 @@ export function createDomain(deps: DomainDeps) {
     if (!inv) return null;
     const items = qInvoiceItems.all(id) as InvoiceItem[];
     return { ...inv, items };
+  }
+
+  /** #1209: a client's recurring flat charges, oldest first — each one
+   *  pre-fills a fixed line on every new Zinvoice for that client. */
+  function clientCharges(clientId: number): ClientCharge[] {
+    return db.query("SELECT * FROM client_charges WHERE client_id = ? ORDER BY id").all(clientId) as ClientCharge[];
   }
 
   /** Random public share token: 24 bytes = 192 bits of entropy, URL-safe. */
@@ -292,7 +298,7 @@ export function createDomain(deps: DomainDeps) {
 
 
   return {
-    getInvoice, invoiceTotals, nextInvoiceNumber, stripeLinkFor,
+    getInvoice, invoiceTotals, nextInvoiceNumber, stripeLinkFor, clientCharges,
     unbilledEntries, groupToLineItems, clientRestFrom, clientUnbilledSpan, unbilledByClient,
     projectOptions, projectOptionRows, weekTargetBar,
     newPublicToken, ensurePublicToken, getPublicToken, mintPublicToken,

@@ -269,3 +269,17 @@ describe("#1542: PDF dates in year 0000", () => {
     expect(text).not.toContain("0000-01-30");
   });
 });
+
+/** #1209: a fixed line prints a dash for Hours and Rate. */
+describe("#1209: PDF fixed charge line", () => {
+  test("hours and rate print as an em dash (WinAnsi \\227), amount as money", () => {
+    const text = pdfText({
+      ...base,
+      items: [{ description: "Claude stipend", hours: 0, rate: 0, amount: 100, fixed: true }],
+      subtotal: 100, total: 100,
+    });
+    expect(text).toContain("Claude stipend");
+    expect(text.match(/\(\\227\)/g)?.length).toBe(2);
+    expect(text).not.toContain("(0.00)");
+  });
+});

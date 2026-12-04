@@ -650,3 +650,25 @@ describe("client dialog scrolling", () => {
     expect(css).toMatch(/\.cd-foot \{ flex: none;[^}]*margin-top: auto;/);
   });
 });
+
+/** #1209: the client dialog's Charges tab — add form, the client's
+ *  recurring charges with remove actions, and the tab count. */
+describe("client dialog Charges tab (#1209)", () => {
+  test("lists the client's charges with amount and a remove action; the tab counts them", () => {
+    const { db, client: c } = testDb();
+    db.query("INSERT INTO client_charges (client_id, description, amount) VALUES (?, 'Claude stipend', 100)").run(c.id);
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    const html = views.clientDialogBody({ kind: "client", client: c });
+    expect(html).toContain('id="client-dialog-charges"');
+    expect(html).toContain(`hx-post="/clients/${c.id}/charges"`);
+    expect(html).toContain("Claude stipend");
+    expect(html).toContain("$100.00 · every Zinvoice");
+    expect(html).toContain('hx-post="/client-charges/1/delete"');
+    expect(html).toMatch(/Charges[\s\S]{0,200}>1</);
+  });
+  test("no charges shows the empty line", () => {
+    const { db, client: c } = testDb();
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    expect(views.clientDialogCharges(c.id)).toContain("No recurring charges.");
+  });
+});

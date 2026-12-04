@@ -17,7 +17,10 @@ export type Entry = {
   invoice_status: string | null; /* #330: "draft" | "sent" | "paid" | null */
 };
 
-export type InvoiceItem = { id: number; description: string; hours: number; rate: number; amount: number; date_from: string | null; date_to: string | null };
+/** #1209: kind 'fixed' is a flat charge — hours 0, rate 0, amount = the charge. */
+export type InvoiceItemKind = "hourly" | "fixed";
+export type InvoiceItem = { id: number; description: string; hours: number; rate: number; amount: number; date_from: string | null; date_to: string | null; kind?: InvoiceItemKind };
+export type ClientCharge = { id: number; client_id: number; description: string; amount: number; created_at: string };
 
 export type Invoice = {
   id: number; client_id: number | null; number: string; issue_date: string; due_date: string | null;
