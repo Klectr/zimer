@@ -151,7 +151,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>${esc(title)} · Zimer</title>
-  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>
   ${phHead}
   <link rel="stylesheet" href="${staticUrl("style.css")}">
   ${themeStyle()}
