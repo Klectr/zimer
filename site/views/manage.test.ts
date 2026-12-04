@@ -451,6 +451,25 @@ describe("theme section (#884)", () => {
   });
 });
 
+/* #1647: the theme dots and the daily-target slot are htmx swap targets
+   (the POSTs return only those controls), so each target id must render
+   exactly once in its standalone section — a second copy on the section
+   card makes the id duplicate and the swap replace the whole card. */
+describe("settings section target ids (#1647)", () => {
+  test("theme section renders id=\"theme-section\" once, on the dots", () => {
+    const { db } = testDb();
+    const html = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] }).themeSectionHtml();
+    expect(html.match(/id="theme-section"/g)!.length).toBe(1);
+    expect(html).toContain('<div class="ui-theme-dots" id="theme-section"');
+  });
+  test("daily-target section renders id=\"daily-target\" once, on the control slot", () => {
+    const { db } = testDb();
+    const html = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] }).dailyTargetSection();
+    expect(html.match(/id="daily-target"/g)!.length).toBe(1);
+    expect(html).toContain('<div class="ui-setting-control" id="daily-target"');
+  });
+});
+
 /* #1218: the tracking card style means "a timer is running" — the
    add-client card must not borrow it as decoration. */
 describe("add-client card (#1218)", () => {
