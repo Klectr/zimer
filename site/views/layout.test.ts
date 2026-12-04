@@ -430,6 +430,21 @@ describe("layout navigation drawer (#949)", () => {
     expect(drawer).toContain("<span>Load demo data</span>");
   });
 
+  test("drawer Settings row marks the current page only on Settings (#1643)", () => {
+    const { layout } = createLayoutViews(noRunning);
+    const onSettings = layout("T", "body", "settings");
+    const drawerOn = onSettings.slice(onSettings.indexOf('id="nav-drawer-scrim"'), onSettings.indexOf("</nav>", onSettings.indexOf('id="nav-drawer-scrim"')));
+    expect(drawerOn).toContain('<a class="nav-drawer-row is-active" href="/settings" aria-current="page">');
+    expect(drawerOn).not.toContain('<button class="nav-drawer-row is-active"');
+    const noActive = layout("T", "body");
+    const drawerNone = noActive.slice(noActive.indexOf('id="nav-drawer-scrim"'), noActive.indexOf("</nav>", noActive.indexOf('id="nav-drawer-scrim"')));
+    expect(drawerNone).not.toContain("is-active");
+    const elsewhere = layout("T", "body", "timer");
+    const drawerOff = elsewhere.slice(elsewhere.indexOf('id="nav-drawer-scrim"'), elsewhere.indexOf("</nav>", elsewhere.indexOf('id="nav-drawer-scrim"')));
+    expect(drawerOff).toContain('<a class="nav-drawer-row" href="/settings">');
+    expect(drawerOff).not.toContain('aria-current="page"');
+  });
+
   test("drawer logout is a POST form, like the app bar's", () => {
     const { layout } = createLayoutViews(noRunning);
     const body = layout("T", "body");

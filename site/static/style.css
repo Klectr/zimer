@@ -1305,6 +1305,8 @@ body.app-fixed .ui-shell-main { min-height: 0; }
   background: var(--color-fill-secondary);
   color: var(--color-text);
 }
+.nav-drawer-row.is-active { color: var(--color-text); background: var(--color-primary-bg); }
+.nav-drawer-row.is-active svg { color: var(--color-primary); }
 .nav-drawer-row svg { flex: none; }
 .nav-drawer-logout { margin: 0; }
 .nav-drawer-form { margin: 0; }
