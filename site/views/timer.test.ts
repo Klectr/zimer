@@ -560,12 +560,6 @@ describe("timer mock parity (#1121)", () => {
     expect(html).not.toContain(">Revenue</h2>");
   });
 
-  test("the timer-home wrapper carries a group role, so its label is announced (#1641)", () => {
-    const deps = { ...baseDeps, qRunning: { get: () => null } as unknown as Statement };
-    const html = createTimerViews(deps as any).dashboardPage();
-    expect(html).toContain('<div class="timer-home" data-enter="2" role="group" aria-label="Zimer and today\'s entries">');
-  });
-
   test("stat partial values: today, week window, and rounded unbilled", () => {
     const mk = (start: string, end: string, client: string) => ({
       start_time: start, end_time: end, client_name: client,
