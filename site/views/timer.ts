@@ -219,7 +219,7 @@ export function createTimerViews(deps: TimerViewDeps) {
       ${demoBanner(db)}
       ${appHeader({ title, sub: `${dateSub} — here's your day so far.` })}
       <div id="today-stats" hx-get="/partial/today-stats" hx-trigger="load, timer-updated from:body">${statRow()}</div>
-      <div class="timer-home" data-enter="2" aria-label="Zimer and today's entries">
+      <div class="timer-home" data-enter="2" role="group" aria-label="Zimer and today's entries">
         <div class="timer-home-grid">
         ${timerPartial()}
         ${todayEntriesCard({ listAttrs: `hx-get="/partial/today" hx-trigger="load, timer-updated from:body"` })}
