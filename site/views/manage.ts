@@ -570,7 +570,7 @@ export function createManageViews(deps: ManageViewDeps) {
   }
 
   function dailyTargetSection(): string {
-    return settingsSection({ level: 2, id: "daily-target", title: "Daily hours target", hint: "Drives the pacing bars on the timer and calendar pages — the week target is five days at this rate.", bodyHtml: dailyTargetControl() });
+    return settingsSection({ level: 2, title: "Daily hours target", hint: "Drives the pacing bars on the timer and calendar pages — the week target is five days at this rate.", bodyHtml: dailyTargetControl() });
   }
 
   /* #884: theme section — a row of color dots that re-theme the app's
@@ -604,7 +604,7 @@ export function createManageViews(deps: ManageViewDeps) {
   }
 
   function themeSectionHtml(): string {
-    return settingsSection({ level: 2, id: "theme-section", title: "Theme", hint: "Pumpkin is the default. Pick any accent.", bodyHtml: themeDotsHtml() });
+    return settingsSection({ level: 2, title: "Theme", hint: "Pumpkin is the default. Pick any accent.", bodyHtml: themeDotsHtml() });
   }
 
   /* Daily target and accent color are app preferences, not separate

@@ -457,7 +457,8 @@ describe("theme section (#884)", () => {
    card makes the id duplicate and the swap replace the whole card. */
 describe("settings section target ids (#1647)", () => {
   test("theme section renders id=\"theme-section\" once, on the dots", () => {
-    const html = themeHtml();
+    const { db } = testDb();
+    const html = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] }).themeSectionHtml();
     expect(html.match(/id="theme-section"/g)!.length).toBe(1);
     expect(html).toContain('<div class="ui-theme-dots" id="theme-section"');
   });
