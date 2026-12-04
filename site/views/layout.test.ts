@@ -24,6 +24,13 @@ describe("layout theme override (#884)", () => {
     expect(head).toMatch(/href="\/static\/style\.css\?v=[0-9a-f]{12}"/);
     expect(head).toMatch(/src="\/static\/dialog\.js\?v=[0-9a-f]{12}"/);
   });
+  test("htmx loads the exact dist URL (no redirect) with SRI (#1636)", () => {
+    const { layout } = createLayoutViews(noRunning, () => "");
+    const head = layout("T", "body");
+    expect(head).toContain(
+      '<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>',
+    );
+  });
   test("default theme emits pumpkin values", () => {
     const { layout } = createLayoutViews(noRunning, () => themeCss(themeKey("")));
     expect(layout("T", "body")).toContain("--primary:#fb923c");
