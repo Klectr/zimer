@@ -78,6 +78,14 @@ describe("public link copy (#1296)", () => {
   });
 });
 
+describe("list OOB refresh (#1655)", () => {
+  test("the <tbody> swap rides in a <template>, so it never leaks as loose text", () => {
+    const html = views([{ ...baseRow, status: "sent", paid_at: null }]).invoiceListOob(0);
+    expect(html.startsWith('<template><tbody id="inv-list" hx-swap-oob="true">')).toBe(true);
+    expect(html).toContain("</tbody></template>");
+  });
+});
+
 describe("paid-on date", () => {
   test("list row shows the paid date in the status chip", () => {
     const html = views([{ ...baseRow, status: "paid", paid_at: "2026-09-21" }]).invoiceListOob(7);
