@@ -171,6 +171,18 @@ describe("Week (/partial/cal/week)", () => {
     for (const b of btns) expect(b).toContain('aria-expanded="false"');
   });
 
+  test("the week axis fold button names the action it takes while closed: Open night (#1671)", () => {
+    const { views } = setup();
+    const html = views.calWeek("2026-09-20", CHI);
+    const btns = html.match(/<button[^>]*class="wk-axis-fold"[^>]*>/g) ?? [];
+    expect(btns.length).toBe(2); /* one per half, in the axis column */
+    for (const b of btns) {
+      expect(b).toContain('aria-label="Open night,');
+      expect(b).toContain('data-tip="Open night"');
+      expect(b).not.toContain("Fold night");
+    }
+  });
+
   test("the week's stats: totals, the target bar, a Zinvoice nudge for unbilled time, and the CSV export", () => {
     const { add, views } = setup();
     add("2026-09-21T14:00:00.000Z", "2026-09-21T16:00:00.000Z");
@@ -421,6 +433,38 @@ describe("week night-band aria-expanded sync (calendar.js, #1624)", async () => 
     const body = src.slice(src.indexOf("function syncNightBtns(w)"), src.indexOf("function syncWeek()"));
     expect(body).toContain('w.classList.contains("open-" + h)');
     expect(body).toContain('b.setAttribute("aria-expanded", String(open))');
+  });
+  test("syncNightBtns flips the axis fold button's name between Open and Fold night (#1671)", () => {
+    const body = src.slice(src.indexOf("function syncNightBtns(w)"), src.indexOf("function syncWeek()"));
+    const syncNightBtns = new Function(`${body}; return syncNightBtns;`)() as (w: unknown) => void;
+    const fakeBtn = (cls: string, half: string, label: string, tip: string) => {
+      const attrs = new Map([["aria-label", label], ["data-tip", tip], ["aria-expanded", "false"]]);
+      return {
+        half,
+        classList: { contains: (c: string) => c === cls },
+        setAttribute: (k: string, v: string) => attrs.set(k, v),
+        getAttribute: (k: string) => attrs.get(k) ?? null,
+      };
+    };
+    const axis = fakeBtn("wk-axis-fold", "early", "Open night, 12 AM to 5 AM", "Open night");
+    const fold = fakeBtn("wk-fold", "early", "Open night, 12 AM to 5 AM", "Open night \u00b7 12 AM to 5 AM");
+    const fakeW = (open: boolean) => ({
+      classList: { contains: (c: string) => c === "open-early" && open },
+      querySelectorAll: (sel: string) => [axis, fold].filter((b) => sel.includes(`"${b.half}"`)),
+    });
+    syncNightBtns(fakeW(true));
+    expect(axis.getAttribute("aria-expanded")).toBe("true");
+    expect(axis.getAttribute("aria-label")).toBe("Fold night, 12 AM to 5 AM");
+    expect(axis.getAttribute("data-tip")).toBe("Fold night");
+    /* the per-day fold is only visible while closed — its name stays Open */
+    expect(fold.getAttribute("aria-label")).toBe("Open night, 12 AM to 5 AM");
+    syncNightBtns(fakeW(false));
+    expect(axis.getAttribute("aria-expanded")).toBe("false");
+    expect(axis.getAttribute("aria-label")).toBe("Open night, 12 AM to 5 AM");
+    expect(axis.getAttribute("data-tip")).toBe("Open night");
+    /* repeated calls in the same state never strand the name */
+    syncNightBtns(fakeW(false));
+    expect(axis.getAttribute("aria-label")).toBe("Open night, 12 AM to 5 AM");
   });
   test("the band click handler and loadWeek both sync after toggling", () => {
     expect(src).toContain('w.classList.toggle("open-" + wn.dataset.weekNight); syncNightBtns(w);');
