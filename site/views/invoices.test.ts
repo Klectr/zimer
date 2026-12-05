@@ -443,6 +443,27 @@ describe("#621: copy-link fallback for non-secure contexts", () => {
   });
 });
 
+/** #1667: the .copied flash only recolors the icon — the button's
+ *  aria-label/tooltip must also read "Copied" while it shows, and the
+ *  originals must come back when the flash ends. */
+describe("#1667: copy success is announced on the button", () => {
+  const html = views([], { publicToken: "tok_test" }).invoiceDetailBody(detailInv("sent", null) as any, "http://x");
+  test("success swaps aria-label and tooltip to Copied", () => {
+    expect(html).toContain('btn.setAttribute("aria-label", "Copied")');
+    expect(html).toContain('if (orig.tip) btn.setAttribute("data-tip", "Copied")');
+  });
+  test("the original label and tooltip are restored with the flash", () => {
+    expect(html).toContain('if (orig.label) btn.setAttribute("aria-label", orig.label); else btn.removeAttribute("aria-label")');
+    expect(html).toContain('if (orig.tip) btn.setAttribute("data-tip", orig.tip)');
+  });
+  test("a rapid re-click cannot strand the button on Copied", () => {
+    // originals are captured once per flash, and the restore timer re-arms
+    expect(html).toContain('if (!btn._copyOrig) btn._copyOrig = { label: btn.getAttribute("aria-label"), tip: btn.getAttribute("data-tip") }');
+    expect(html).toContain("if (btn._copyTimer) clearTimeout(btn._copyTimer)");
+    expect(html).toContain("btn._copyTimer = null; btn._copyOrig = null;");
+  });
+});
+
 /* #627: client contact details on the invoice Bill-to block — the address
  * (multi-line) and email render under the client name on the HTML sheet;
  * nothing extra renders when the record has none. */

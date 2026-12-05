@@ -72,7 +72,12 @@ export function zinvoiceLinkCard(o: ZinvoiceLinkCardOptions): string {
 
 /** Copy-to-clipboard for any [data-copy][data-url] inside #invoice-detail.
  *  #621: falls back to execCommand where the Clipboard API is missing (plain
- *  HTTP on a Tailscale IP). Wires once per detail root, so htmx swaps are safe. */
+ *  HTTP on a Tailscale IP). Wires once per detail root, so htmx swaps are safe.
+ *  #1667: on success the button's aria-label/tooltip read "Copied" for the
+ *  same 1.2s as the .copied flash, then restore — the color shift alone
+ *  left the button's accessible name and tooltip saying "Copy link".
+ *  Originals are captured once per flash and the timer re-arms, so a
+ *  rapid re-click can't strand the button on "Copied". */
 export const ZINVOICE_COPY_SCRIPT = `<script>(function(){
       function copyText(text, done){
         if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -99,8 +104,18 @@ export const ZINVOICE_COPY_SCRIPT = `<script>(function(){
           var btn = ev.target.closest("[data-copy]");
           if (!btn || !btn.dataset.url) return;
           copyText(btn.dataset.url, function(){
+            if (!btn._copyOrig) btn._copyOrig = { label: btn.getAttribute("aria-label"), tip: btn.getAttribute("data-tip") };
+            var orig = btn._copyOrig;
             btn.classList.add("copied");
-            setTimeout(function(){ btn.classList.remove("copied"); }, 1200);
+            btn.setAttribute("aria-label", "Copied");
+            if (orig.tip) btn.setAttribute("data-tip", "Copied");
+            if (btn._copyTimer) clearTimeout(btn._copyTimer);
+            btn._copyTimer = setTimeout(function(){
+              btn._copyTimer = null; btn._copyOrig = null;
+              btn.classList.remove("copied");
+              if (orig.label) btn.setAttribute("aria-label", orig.label); else btn.removeAttribute("aria-label");
+              if (orig.tip) btn.setAttribute("data-tip", orig.tip);
+            }, 1200);
           });
         });
       }
