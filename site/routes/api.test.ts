@@ -482,6 +482,14 @@ describe("POST /api/invoices date validation (#1436)", () => {
     expect(row.issue_date).toBe(todayStr());
     expect(row.due_date).toBeNull();
   });
+  test("absent issue_date prefers client_day over the server day (#1658)", async () => {
+    const tenant = dateTenant();
+    const yday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const res = await post(tenant, { client_id: 3, items: [item], client_day: yday });
+    expect(res.status).toBe(201);
+    const row = tenant.db.query("SELECT issue_date FROM invoices").get() as any;
+    expect(row.issue_date).toBe(yday);
+  });
   test("valid per-item date_from/date_to are stored", async () => {
     const tenant = dateTenant();
     const res = await post(tenant, { client_id: 3, items: [{ ...item, date_from: "2026-11-07", date_to: "2026-11-20" }] });

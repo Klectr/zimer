@@ -472,6 +472,13 @@ describe("client_tz on every POST (#1081)", () => {
   });
 });
 
+describe("tk_tz cookie (#1658)", () => {
+  test("the layout script persists the browser's zone in a cookie", () => {
+    const html = createLayoutViews(noRunning).layout("T", "<p>x</p>");
+    expect(html).toContain("document.cookie='tk_tz='+encodeURIComponent(tz)");
+  });
+});
+
 describe("client_day script", () => {
   test("the layout ships the script that adds the local day to every POST", () => {
     const html = createLayoutViews(noRunning).layout("T", "<p>x</p>");

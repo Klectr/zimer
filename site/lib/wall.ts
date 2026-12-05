@@ -136,6 +136,22 @@ export function widenedWindow(fromYmd: string, toYmdExclusive: string): [string,
   return [from.toISOString(), upper.startsWith("+") ? "9999-12-31T23:59:59.999Z" : upper];
 }
 
+/** #1658: the calendar day in a zone at an instant; null for a bad zone. */
+export function zoneDay(tz: unknown, at: Date = new Date()): string | null {
+  const z = validTz(tz);
+  return z ? ymdOf(wallParts(at, z)) : null;
+}
+
+/** #1658: the viewer's zone from the tk_tz cookie the layout script sets
+    (the browser's IANA zone, percent-encoded); null when absent/invalid. */
+export function tzFromCookie(req: Request): string | null {
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)tk_tz=([^;]+)/);
+  if (!m) return null;
+  let v: string | null = null;
+  try { v = decodeURIComponent(m[1]!); } catch { return null; }
+  return validTz(v);
+}
+
 /** A viewer's local day and zone, as the timer page sends them. */
 export type WallDay = { day: string; tz: string };
 

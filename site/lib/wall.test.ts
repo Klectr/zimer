@@ -8,7 +8,7 @@ import { createDb } from "../db.ts";
 import { createDomain } from "./domain.ts";
 import { createCalendarViews, dayIndex } from "../views/calendar.ts";
 import { createTimerViews } from "../views/timer.ts";
-import { bareWallToIso, entryDay, onWallDays, validTz, wallDayParam, wallParts, wallToIso, widenedWindow, ymdOf } from "./wall.ts";
+import { bareWallToIso, entryDay, onWallDays, tzFromCookie, validTz, wallDayParam, wallParts, wallToIso, widenedWindow, ymdOf, zoneDay } from "./wall.ts";
 
 describe("wall-time helpers", () => {
   test("a wall time resolves with the offset of its own date, across DST", () => {
@@ -29,6 +29,22 @@ describe("wall-time helpers", () => {
     expect(bareWallToIso("9999-12-31T23:00", "America/New_York")).toBeNull();
     expect(bareWallToIso("0000-01-01T00:30", "Pacific/Auckland")).toBeNull();
     expect(bareWallToIso("9999-12-31T00:00", "UTC")).toBe("9999-12-31T00:00:00.000Z");
+  });
+
+  test("the day in a zone is that zone's day, not the server's (#1658)", () => {
+    const at = new Date("2026-12-05T01:14:00.000Z"); /* Dec 5 UTC, still Dec 4 7:14pm in Chicago */
+    expect(zoneDay("America/Chicago", at)).toBe("2026-12-04");
+    expect(zoneDay("UTC", at)).toBe("2026-12-05");
+    expect(zoneDay("Not/AZone", at)).toBeNull();
+    expect(zoneDay(null, at)).toBeNull();
+  });
+
+  test("the viewer's zone comes from the tk_tz cookie (#1658)", () => {
+    const req = (cookie: string) => new Request("http://x/", { headers: { cookie } });
+    expect(tzFromCookie(req("tk=abc; tk_tz=America%2FChicago"))).toBe("America/Chicago");
+    expect(tzFromCookie(req("tk_tz=Not%2FAZone"))).toBeNull();
+    expect(tzFromCookie(req("tk=abc"))).toBeNull();
+    expect(tzFromCookie(req("tk_tz=%E0%A4%A"))).toBeNull();
   });
 
   test("zone names are validated", () => {
