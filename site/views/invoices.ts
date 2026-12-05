@@ -203,10 +203,13 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
 
   /* Out-of-band refresh after a detail action changes an invoice — the
      stat cards and the header sub must not go stale. On the detail view
-     none of these targets exist, so the swaps are no-ops there. */
+     none of these targets exist, so the swaps are no-ops there.
+     #1655: the <tbody> rides in a <template> (htmx 2's form for table
+     parts). Bare, it is invalid outside a <table>: the parser drops the
+     table tags and the rows leaked onto the detail view as loose text. */
   function invoiceListOob(selectedId: number): string {
     const rows = qInvoices.all() as any[];
-    return `<tbody id="inv-list" hx-swap-oob="true">${invoiceTableRowsHtml(rows)}</tbody>`
+    return `<template><tbody id="inv-list" hx-swap-oob="true">${invoiceTableRowsHtml(rows)}</tbody></template>`
       + statsRowHtml(rows, true)
       + `<p class="ui-app-sub" id="inv-sub" hx-swap-oob="true">${esc(statsSub(rows))}</p>`;
   }
