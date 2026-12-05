@@ -33,6 +33,35 @@ describe("wizard lines table structure (#1556)", () => {
   });
 });
 
+describe("wizard line inputs name their line (#1679)", () => {
+  test("hourly line inputs are labelled for their description, not generically", () => {
+    const html = wizardLinesSection({ lines: [{ description: "Design work", hours: 2, rate: 85, amount: "$170.00", dateFrom: "2026-11-24", dateTo: "2026-11-24", dateLabel: "Nov 24", entryIds: [7] }] });
+    expect(html).toContain('aria-label="Item description for Design work"');
+    expect(html).toContain('aria-label="Hours for Design work"');
+    expect(html).toContain('aria-label="Rate for Design work"');
+    expect(html).not.toContain('aria-label="Item description"');
+    expect(html).not.toContain('aria-label="Hours"');
+    expect(html).not.toContain('aria-label="Rate"');
+  });
+
+  test("charge line inputs are labelled for their description, not generically", () => {
+    const html = wizardLinesSection({ lines: [{ description: "Hosting", hours: 0, rate: 0, amount: "$50.00", entryIds: [], kind: "fixed" }] });
+    expect(html).toContain('aria-label="Charge description for Hosting"');
+    expect(html).toContain('aria-label="Charge amount for Hosting"');
+    expect(html).not.toContain('aria-label="Charge description"');
+    expect(html).not.toContain('aria-label="Charge amount"');
+  });
+
+  test("two lines with different descriptions get different input labels", () => {
+    const html = wizardLinesSection({ lines: [
+      { description: "Design work", hours: 2, rate: 85, amount: "$170.00", entryIds: [7] },
+      { description: "Development", hours: 3, rate: 85, amount: "$255.00", entryIds: [8] },
+    ] });
+    expect(html).toContain('aria-label="Hours for Design work"');
+    expect(html).toContain('aria-label="Hours for Development"');
+  });
+});
+
 /* The script used to live in a TS template literal where "\B" and "\d" lost
    their backslash, shipping /B(?=(d{3})+(?!d))/ — no thousands separators
    in the live preview. Pin the real regex. */
