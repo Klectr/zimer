@@ -357,6 +357,13 @@ describe("entry row edit/delete names (#1683)", () => {
     expect(html).not.toContain('aria-label="Edit entry,');
     expect(html).not.toContain('aria-label="Delete entry,');
   });
+  test("plain names for a null description (the DB allows it)", () => {
+    const html = row({ ...finished, description: null } as any);
+    expect(html).toContain('aria-label="Edit entry" data-tip="Edit"');
+    expect(html).toContain('aria-label="Delete entry" data-tip="Delete entry"');
+    expect(html).not.toContain('aria-label="Edit entry,');
+    expect(html).not.toContain('aria-label="Delete entry,');
+  });
   test("labels escape a hostile description", () => {
     const html = row({ ...finished, description: `Bob's "big" call` });
     expect(html).toContain('aria-label="Edit entry, Bob&#39;s &quot;big&quot; call"');
