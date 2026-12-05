@@ -52,6 +52,12 @@ describe("wizard line inputs name their line (#1679)", () => {
     expect(html).not.toContain('aria-label="Charge amount"');
   });
 
+  test("a hostile description is escaped inside the labels, not raw markup", () => {
+    const html = wizardLinesSection({ lines: [{ description: '"><script>alert(1)</script>', hours: 1, rate: 10, amount: "$10.00", entryIds: [9] }] });
+    expect(html).toContain('aria-label="Hours for &quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"');
+    expect(html).not.toContain('aria-label="Hours for "><script>');
+  });
+
   test("two lines with different descriptions get different input labels", () => {
     const html = wizardLinesSection({ lines: [
       { description: "Design work", hours: 2, rate: 85, amount: "$170.00", entryIds: [7] },
