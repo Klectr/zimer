@@ -3,7 +3,7 @@
  *  path is not an API path so the caller falls through to web routes. */
 
 import { OVERLAP_MESSAGE, overlappingEntry, timesChanged } from "../lib/overlap.ts"; /* #1581 */
-import { bareWallToIso, validTz } from "../lib/wall.ts";
+import { bareWallToIso, tzFromCookie, validTz, zoneDay } from "../lib/wall.ts";
 import type { Database, Statement } from "bun:sqlite";
 import { clientColor, clientDay, dayBounds, durationSeconds, entryIsLocked, round2, todayStr, validYmd } from "../lib/format.ts";
 import type { Entry, Invoice, InvoiceItem } from "../lib/types.ts";
@@ -577,7 +577,7 @@ export function createApiRouter(deps: ApiDeps) {
                  verbatim garbage would feed ordering, overdue math, the
                  PDF and the CSV export. Absent issue_date defaults to
                  today; absent due_date stays null. */
-              const issueDate = body.issue_date ? validYmd(body.issue_date) : todayStr();
+              const issueDate = body.issue_date ? validYmd(body.issue_date) : (clientDay(body.client_day) ?? zoneDay(tzFromCookie(req)) ?? todayStr());
               if (!issueDate)
                 return json({ error: "issue_date must be a valid date (YYYY-MM-DD)" }, 400);
               const dueDate = body.due_date ? validYmd(body.due_date) : null;

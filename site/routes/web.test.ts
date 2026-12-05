@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { Database } from "bun:sqlite";
 import { createDb, getMeta } from "../db.ts";
 import { addDays, todayStr } from "../lib/format.ts";
+import { zoneDay } from "../lib/wall.ts";
 import { createDomain } from "../lib/domain.ts";
 import { createWebRouter } from "./web.ts";
 import { createManageViews } from "../views/manage.ts";
@@ -1353,6 +1354,17 @@ describe("GET /partial/invoice-rest (#1048)", () => {
     expect(body).toContain(`name="from" value="${future}"`);
   });
 
+  test("the /invoices/new defaults use the viewer's day from the tk_tz cookie (#1658)", async () => {
+    const { handleWeb } = setupSend();
+    const req = new Request("http://x/invoices/new", { headers: { cookie: "tk_tz=Pacific%2FKiritimati" } });
+    const res = await handleWeb(req, new URL(req.url), "/invoices/new", "GET");
+    expect(res!.status).toBe(200);
+    const body = await res!.text();
+    const t = zoneDay("Pacific/Kiritimati")!;
+    expect(body).toContain(`name="issue_date" value="${t}"`);
+    expect(body).toContain(`name="to" value="${addDays(t, 1)}"`);
+  });
+
   test("the /invoices/new prefill rejects impossible from/to dates (#1510)", async () => {
     const { handleWeb } = setupSend();
     const req = new Request("http://x/invoices/new?from=2026-02-30&to=2026-03-05");
@@ -1388,6 +1400,14 @@ describe("GET /partial/invoice-rest (#1048)", () => {
     const { from, to } = rangeOf(await res!.text());
     expect(from).toBe(past);
     expect(to).toBe(todayStr());
+  });
+
+  test("the rest range ends on the viewer's day from the tk_tz cookie (#1658)", async () => {
+    const { handleWeb } = setupSend();
+    const req = new Request("http://x/partial/invoice-rest?client_id=1", { headers: { cookie: "tk_tz=Pacific%2FKiritimati" } });
+    const res = await handleWeb(req, new URL(req.url), "/partial/invoice-rest", "GET");
+    const { to } = rangeOf(await res!.text());
+    expect(to).toBe(zoneDay("Pacific/Kiritimati"));
   });
 });
 
@@ -2198,6 +2218,12 @@ describe("status route honours client_day", () => {
     expect((db.query("SELECT sent_at FROM invoices WHERE id = ?").get(id) as any).sent_at).toBe(yesterdayUtc());
     await post(handleWeb, id, { status: "paid", client_day: "garbage" });
     expect((db.query("SELECT paid_at FROM invoices WHERE id = ?").get(id) as any).paid_at).toBe(new Date().toISOString().slice(0, 10));
+  });
+  test("a create with no issue_date takes client_day, not the server day (#1658)", async () => {
+    const { db, handleWeb } = setupSend();
+    const { issue_date: _drop, ...noIssue } = baseInvoiceFields;
+    await postInvoice(handleWeb, { ...noIssue, client_day: yesterdayUtc(), groups: "1", g0_desc: "x", g0_hours: "1", g0_rate: "10", g0_ids: "", g0_date_from: "", g0_date_to: "" });
+    expect((db.query("SELECT issue_date FROM invoices").get() as any).issue_date).toBe(yesterdayUtc());
   });
   test("the wizard's Send stores the client's day too", async () => {
     const { db, handleWeb } = setupSend();

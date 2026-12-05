@@ -363,6 +363,9 @@ function clientDayScript(): string {
     /* #1081: and the browser's IANA zone as client_tz, so a started timer
        records where it was worked. */
     var tz=''; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(x){}
+    /* #1658: persist the zone in a cookie, so a plain GET (the new-Zinvoice
+       wizard) can default its dates to the viewer's day, not the server's. */
+    if(tz){ try{ document.cookie='tk_tz='+encodeURIComponent(tz)+'; Path=/; SameSite=Lax; Max-Age=31536000'; }catch(x){} }
     function put(f,name,val){
       var i=f.querySelector('input[name="'+name+'"]');
       if(!i){ i=document.createElement('input'); i.type='hidden'; i.name=name; f.appendChild(i); }
