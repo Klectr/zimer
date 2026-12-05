@@ -263,7 +263,7 @@ describe("type-scale weights and sizes (#1215 slice)", () => {
       [/\.tiny \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
       [/\.skip-link \{[^}]*font-size: [^}]*\}/, "var(--font-size)"],
       [/\.ui-mobile-nav \.ui-navitem \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
-      [/\.share-url-wrap\[data-tip\]::after \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
+      [/\.link-row-url-wrap\[data-tip\]::after \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
       [/\.nav-drawer-head \{[^}]*font-size: [^}]*\}/, "var(--font-size)"],
       [/\.nav-drawer-row \{[^}]*font-size: [^}]*\}/, "var(--font-size)"],
       [/\.terms-desc \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
@@ -274,7 +274,7 @@ describe("type-scale weights and sizes (#1215 slice)", () => {
       [/\.form-info \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
       [/\.proof-meta \{[^}]*font-size: [^}]*\}/, "var(--font-size)"],
       [/\.proof-hint \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
-      [/\.share-url \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
+      [/\.link-row-url \{[^}]*font-size: [^}]*\}/, "var(--font-size-sm)"],
     ];
     for (const [re, token] of cases) {
       const rule = css.match(re);
