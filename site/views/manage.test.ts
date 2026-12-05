@@ -478,6 +478,14 @@ describe("add-client card (#1218)", () => {
     expect(html).not.toContain("ui-card tracking");
     expect(html).toContain("Add a client");
   });
+
+  /* #1675: the page's only headings are the h1 and this card's title, so
+     the title is an h2 — as an h3 it skipped a level for heading nav. */
+  test("add-client title is an h2 under the page h1", () => {
+    const html = pageHtml();
+    expect(html).toContain('<h2 class="ui-block-title">Add a client</h2>');
+    expect(html).not.toContain('<h3 class="ui-block-title">Add a client</h3>');
+  });
 });
 
 /** The manage script is emitted through a template literal; a single
