@@ -55,15 +55,15 @@ export function zinvoiceStatusCard(o: ZinvoiceStatusCardOptions): string {
       ${activity}` });
 }
 
-export interface ZinvoiceShareCardOptions {
+export interface ZinvoiceLinkCardOptions {
   /** Whether the client can also pay from the page. */
   canPay: boolean;
   linesHtml: string;
 }
 
-export function zinvoiceShareCard(o: ZinvoiceShareCardOptions): string {
+export function zinvoiceLinkCard(o: ZinvoiceLinkCardOptions): string {
   return `
-      <section class="ui-card share-lines no-print" aria-label="Public link">
+      <section class="ui-card inv-link-card no-print" aria-label="Public link">
         <div class="ui-card-head"><span class="ui-section-title">Public link</span></div>
         <p class="muted">Anyone with the link can view${o.canPay ? " and pay" : ""} — no login for your client.</p>
         ${o.linesHtml}

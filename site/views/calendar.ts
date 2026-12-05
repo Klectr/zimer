@@ -481,7 +481,7 @@ export function createCalendarViews(deps: CalendarViewDeps) {
             <span id="cal-dur"></span>
           </div>
           <p class="muted tiny" id="cal-locked" hidden></p>
-          <p class="error tiny" id="cal-error" hidden></p>
+          <p class="error tiny" id="cal-error" role="alert" hidden></p>
           <div class="cal-dialog-actions">
             ${button({ label: "Delete entry", variant: "ghost", danger: true, id: "cal-delete", attrs: "hidden" })}
             <span class="cal-spacer"></span>

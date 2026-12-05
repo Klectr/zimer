@@ -25,8 +25,8 @@ import { filterChips } from "../ui/filter-chips.ts";
 import { textField } from "../ui/field.ts";
 import { inlineAlert } from "../ui/alert.ts";
 import { lineItemsHeadRow, wizardLayout, wizardLinesSection, wizardPreviewCard, wizardStep1, ZINVOICE_WIZARD_SCRIPT } from "./zinvoice-wizard.ts";
-import { internalNotes, paymentProofSection, zinvoiceDetailHead, zinvoiceShareCard, zinvoiceStatusCard, ZINVOICE_COPY_SCRIPT } from "./zinvoice-detail.ts";
-import { shareLine } from "../ui/share-line.ts";
+import { internalNotes, paymentProofSection, zinvoiceDetailHead, zinvoiceLinkCard, zinvoiceStatusCard, ZINVOICE_COPY_SCRIPT } from "./zinvoice-detail.ts";
+import { linkRow } from "../ui/link-row.ts";
 import { timeBreakdownChart } from "../ui/time-breakdown.ts";
 import { lineItemsTable } from "../ui/line-items.ts";
 import { steps } from "../ui/steps.ts";
@@ -660,13 +660,13 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
         ${iconButton({ icon: ic, label, tip, danger: cls === "ui-icon-btn-danger", type: "submit", attrs: confirm ? `data-confirm="${confirm}" data-confirm-label="${confirmLabel}"` : undefined })}
       </form>`;
     const clientLine = clientLink
-      ? shareLine({
+      ? linkRow({
           label: "Client link", url: clientLink,
           actionsHtml: copyBtn(clientLink) +
             actBtn(`/invoices/${inv.id}/public-token/regenerate`, "refresh", "Regenerate link (invalidates the old one)", "", "Regenerate the client link? The old URL will stop working.", "Regenerate", "Regenerate link") +
             actBtn(`/invoices/${inv.id}/public-token/revoke`, "delete", "Revoke link", "ui-icon-btn-danger", "Revoke the client link? The current URL will stop working.", "Revoke"),
         })
-      : shareLine({
+      : linkRow({
           label: "Client link",
           actionsHtml: `<form method="post" action="/invoices/${inv.id}/public-token/regenerate" hx-post="/invoices/${inv.id}/public-token/regenerate" ${hxDetail}>
             ${button({ label: "Create client link", icon: "add", type: "submit" })}
@@ -678,16 +678,16 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
        fails we show a one-line warning with a retry, so a missing Pay button
        can never fail silently. */
     const stripeWarn = (inv.status === "sent" && stripeConfigured() && !inv.stripe_payment_link)
-      ? shareLine({ label: "Payment link", warn: true, text: "Couldn't create it — the client won't see a Pay button", actionsHtml: actBtn(`/invoices/${inv.id}/stripe-link`, "refresh", "Retry payment link") })
+      ? linkRow({ label: "Payment link", warn: true, text: "Couldn't create it — the client won't see a Pay button", actionsHtml: actBtn(`/invoices/${inv.id}/stripe-link`, "refresh", "Retry payment link") })
       : "";
     const canPay = inv.status === "sent" && (!!inv.stripe_payment_link || !!(getMeta(db, "business_payment_instructions") || "").trim());
     /* #1224: a sent Zinvoice with no card link and no saved instructions
        leaves the client's page without any way to pay — say so here, to the
        user, never on the public page. */
     const noPayPathWarn = (inv.status === "sent" && !canPay && !stripeWarn)
-      ? shareLine({ label: "How to pay", warn: true, note: "Your client won't see how to pay.", actionsHtml: linkButton({ label: "Add payment instructions", href: "/settings", size: "sm" }) })
+      ? linkRow({ label: "How to pay", warn: true, note: "Your client won't see how to pay.", actionsHtml: linkButton({ label: "Add payment instructions", href: "/settings", size: "sm" }) })
       : "";
-    const publicLinkCard = zinvoiceShareCard({ canPay, linesHtml: clientLine + stripeWarn + noPayPathWarn });
+    const publicLinkCard = zinvoiceLinkCard({ canPay, linesHtml: clientLine + stripeWarn + noPayPathWarn });
     /* The timeline carries only events the data records: creation
        (created_at), the send (sent_at, recorded from now on) and payment
        (paid_at). There is no viewed-at column, so it never invents one. */

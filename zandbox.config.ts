@@ -12,7 +12,7 @@ import { zinvoicesStories } from "./stories/zinvoices.stories";
 import { systemStories } from "./stories/system.stories";
 import { publicPagesStories } from "./stories/public-pages.stories";
 import { indicatorStories } from "./stories/indicators.stories";
-import { shareLineStories } from "./stories/share-line.stories";
+import { linkRowStories } from "./stories/link-row.stories";
 import { timeBreakdownStories } from "./stories/time-breakdown.stories";
 import { entryCardStories } from "./stories/entry-card.stories";
 import { segmentedStories } from "./stories/segmented.stories";
@@ -38,7 +38,7 @@ const config: ZandboxConfig = {
     ...systemStories,
     ...publicPagesStories,
     ...indicatorStories,
-    ...shareLineStories,
+    ...linkRowStories,
     ...timeBreakdownStories,
     ...entryCardStories,
     ...segmentedStories,

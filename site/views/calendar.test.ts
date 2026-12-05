@@ -197,6 +197,12 @@ describe("calendar page", () => {
     expect(html).toContain('<div class="tl" tabindex="0" role="group" aria-label="Timeline of days">');
   });
 
+  test("the entry dialog error carries role=alert, so a failed save is announced (#1650)", () => {
+    const { views } = setup();
+    const html = views.calendarPage();
+    expect(html).toContain('<p class="error tiny" id="cal-error" role="alert" hidden></p>');
+  });
+
   test("?view=week opens the Week, and a day or week carries through", () => {
     const { views } = setup();
     const wk = views.calendarPage({ view: "week", week: "2026-09-20" });
