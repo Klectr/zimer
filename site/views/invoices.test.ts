@@ -6,7 +6,7 @@
  */
 import { describe, expect, test } from "bun:test";
 import type { Database, Statement } from "bun:sqlite";
-import { createInvoiceViews } from "./invoices.ts";
+import { createInvoiceViews, instantDay } from "./invoices.ts";
 import { addDays, daysBetween, todayStr } from "../lib/format.ts";
 
 const stubQuery = () => ({
@@ -1193,5 +1193,24 @@ describe("fixed charge lines (#1209)", () => {
   test("the PDF input marks the fixed line", () => {
     const pdf = views([]).invoicePdfInput({ ...detailInv("sent", null), items } as any, "");
     expect(pdf.items.map((i: any) => i.fixed)).toEqual([false, true]);
+  });
+});
+
+describe("created day in the viewer's zone (#1662)", () => {
+  const evening = "2026-12-05T01:14:11.711Z"; /* 7:14 PM Dec 4 in Chicago */
+  test("instantDay reads an instant in the zone, else keeps the UTC day", () => {
+    expect(instantDay(evening, "America/Chicago")).toBe("2026-12-04");
+    expect(instantDay(evening, null)).toBe("2026-12-05");
+    expect(instantDay("2026-09-01", "America/Chicago")).toBe("2026-09-01"); /* date-only stays */
+    expect(instantDay("garbage-value", "America/Chicago")).toBe("garbage-va");
+    expect(instantDay(null, "America/Chicago")).toBe("");
+  });
+  test("the timeline's Created line follows the viewer's zone", () => {
+    const inv = { ...detailInv("sent", null), created_at: evening, sent_at: "2026-12-04" };
+    const chi = views([]).invoiceDetailBody(inv as any, "http://x", "America/Chicago");
+    expect(chi).toContain("Dec 4 — Created");
+    expect(chi).not.toContain("Dec 5 — Created");
+    const utc = views([]).invoiceDetailBody(inv as any, "http://x");
+    expect(utc).toContain("Dec 5 — Created");
   });
 });
