@@ -250,6 +250,22 @@ describe("invoice detail proof section (#956)", () => {
     expect(html).toContain("Delete proof");
     expect(html).not.toContain("No proof attached");
   });
+  test("proof download and delete buttons name the file they act on (#1677)", () => {
+    const db = createDb(mkdtempSync(join(tmpdir(), "tk-ppn-"))).db;
+    db.query("INSERT INTO clients (name, color, rate) VALUES ('Acme', '#fff', 40)").run();
+    db.query("INSERT INTO invoices (id, client_id, number, issue_date, status) VALUES (1, 1, 'INV-0001', '2026-10-01', 'paid')").run();
+    insertProof(db, 1, "receipt.png", "image/png", png);
+    insertProof(db, 1, "bank.pdf", "application/pdf", png);
+    const html = views(db).invoiceDetailBody(invRow("paid") as any, "");
+    expect(html).toContain('aria-label="Download proof, receipt.png"');
+    expect(html).toContain('aria-label="Download proof, bank.pdf"');
+    expect(html).toContain('aria-label="Delete proof, receipt.png"');
+    expect(html).toContain('aria-label="Delete proof, bank.pdf"');
+    expect(html).toContain('data-tip="Download"');
+    expect(html).toContain('data-tip="Delete proof"');
+    expect(html).not.toContain('aria-label="Download proof"');
+    expect(html).not.toContain('aria-label="Delete proof"');
+  });
   test("draft invoice shows no proof section", () => {
     const html = views(stubDb).invoiceDetailBody(invRow("draft") as any, "");
     expect(html).not.toContain("Proof of payment");
