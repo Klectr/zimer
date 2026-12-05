@@ -176,7 +176,18 @@
     if (!w) return;
     ["early", "late"].forEach(function (h) {
       var open = w.classList.contains("open-" + h);
-      w.querySelectorAll('[data-week-night="' + h + '"]').forEach(function (b) { b.setAttribute("aria-expanded", String(open)); });
+      w.querySelectorAll('[data-week-night="' + h + '"]').forEach(function (b) {
+        b.setAttribute("aria-expanded", String(open));
+        /* #1671: the axis fold button is visible in both states, so its name
+           flips with the band (Open while closed, Fold while open) — the
+           per-day folds are only visible while closed and keep Open. */
+        if (b.classList.contains("wk-axis-fold")) {
+          var label = b.getAttribute("aria-label");
+          if (label) b.setAttribute("aria-label", label.replace(/^(Open|Fold) night/, (open ? "Fold" : "Open") + " night"));
+          var tip = b.getAttribute("data-tip");
+          if (tip) b.setAttribute("data-tip", tip.replace(/^(Open|Fold) night/, (open ? "Fold" : "Open") + " night"));
+        }
+      });
     });
   }
   function syncWeek() {
