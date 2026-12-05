@@ -188,8 +188,23 @@ describe("repeat entry (#473)", () => {
     expect(html).toContain('hx-post="/timer/start"');
     expect(html).toContain('name="description" value="deep work"');
     expect(html).toContain('name="project_id" value="7"');
-    expect(html).toContain('aria-label="Repeat entry"');
+    expect(html).toContain('aria-label="Repeat entry, deep work"');
     expect(html).toContain('hx-target="#timer-card"');
+  });
+  test("repeat button names the entry it restarts (#1681)", () => {
+    const a = row(finished, true);
+    const b = row({ ...finished, description: "client call" }, true);
+    expect(a).toContain('aria-label="Repeat entry, deep work"');
+    expect(b).toContain('aria-label="Repeat entry, client call"');
+  });
+  test("repeat button keeps the plain name when the entry has no description (#1681)", () => {
+    const html = row({ ...finished, description: "" }, true);
+    expect(html).toContain('aria-label="Repeat entry"');
+    expect(html).not.toContain('aria-label="Repeat entry,');
+  });
+  test("repeat label escapes a hostile description (#1681)", () => {
+    const html = row({ ...finished, description: `Bob's "big" call` }, true);
+    expect(html).toContain('aria-label="Repeat entry, Bob&#39;s &quot;big&quot; call"');
   });
   test("repeat values survive quotes and apostrophes in the description", () => {
     const tricky = { ...finished, description: `Bob's "big" call`, project_id: null };
