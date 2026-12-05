@@ -80,9 +80,9 @@ function wizardLineRow(l: WizardLine, i: number): string {
         <tr>
           <td>${checkboxField({ id: `inc-${i}`, label: `Include ${l.description}`, bare: true, checked: true })}</td>
           <td><span class="inv-cell-dates">${esc(l.dateLabel ?? "")}</span><input type="hidden" name="g${i}_date_from" value="${esc(l.dateFrom ?? "")}"><input type="hidden" name="g${i}_date_to" value="${esc(l.dateTo ?? "")}"></td>
-          <td><input type="text" name="g${i}_desc" value="${esc(l.description)}" class="cell-input" aria-label="Item description"></td>
-          <td><input type="number" name="g${i}_hours" value="${esc(String(l.hours))}" min="0" step="0.01" class="cell-input num" aria-label="Hours"></td>
-          <td><input type="number" name="g${i}_rate" value="${esc(String(l.rate))}" min="0" step="0.01" class="cell-input num" aria-label="Rate"></td>
+          <td><input type="text" name="g${i}_desc" value="${esc(l.description)}" class="cell-input" aria-label="Item description for ${esc(l.description)}"></td>
+          <td><input type="number" name="g${i}_hours" value="${esc(String(l.hours))}" min="0" step="0.01" class="cell-input num" aria-label="Hours for ${esc(l.description)}"></td>
+          <td><input type="number" name="g${i}_rate" value="${esc(String(l.rate))}" min="0" step="0.01" class="cell-input num" aria-label="Rate for ${esc(l.description)}"></td>
           <td class="num"><span class="inv-row-amount">${esc(l.amount)}</span><input type="hidden" name="g${i}_ids" value="${esc(l.entryIds.join(","))}"></td>
         </tr>`;
 }
@@ -95,10 +95,10 @@ function wizardChargeRow(l: WizardLine, i: number): string {
         <tr data-kind="fixed"${l.recurring ? " data-client-charge" : ""}>
           <td>${checkboxField({ id: `inc-${i}`, label: `Include ${l.description}`, bare: true, checked: true })}</td>
           <td><span class="inv-cell-dates">${l.recurring ? "Recurring" : "Charge"}</span><input type="hidden" name="g${i}_kind" value="fixed"></td>
-          <td><input type="text" name="g${i}_desc" value="${esc(l.description)}" class="cell-input" aria-label="Charge description"></td>
+          <td><input type="text" name="g${i}_desc" value="${esc(l.description)}" class="cell-input" aria-label="Charge description for ${esc(l.description)}"></td>
           <td class="num muted">—</td>
           <td class="num muted">—</td>
-          <td class="num"><input type="number" name="g${i}_amount" value="${esc(amount)}" min="0" step="0.01" class="cell-input num" aria-label="Charge amount"></td>
+          <td class="num"><input type="number" name="g${i}_amount" value="${esc(amount)}" min="0" step="0.01" class="cell-input num" aria-label="Charge amount for ${esc(l.description)}"></td>
         </tr>`;
 }
 
