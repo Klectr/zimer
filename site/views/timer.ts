@@ -69,7 +69,13 @@ export function createTimerViews(deps: TimerViewDeps) {
     let actions = "";
     if (!entryIsLocked(e)) {
       const parts: string[] = [];
-      parts.push(iconButton({ icon: "edit", label: "Edit entry", tip: "Edit", attrs: `data-edit-entry="${e.id}"` }));
+      /* #1683: edit/delete name the entry they act on (its description),
+         like repeat in #1681 — every row's buttons otherwise read
+         identically to a screen reader. Tips stay generic. */
+      const namedDesc = (e.description ?? "").trim();
+      const editLabel = namedDesc ? `Edit entry, ${namedDesc}` : "Edit entry";
+      const deleteLabel = namedDesc ? `Delete entry, ${namedDesc}` : "Delete entry";
+      parts.push(iconButton({ icon: "edit", label: editLabel, tip: "Edit", attrs: `data-edit-entry="${e.id}"` }));
       if (e.end_time) {
         /* #462: the timer card owns the running entry — deleting it from the
            list orphaned the card. Stop there first; delete lands on the
@@ -80,7 +86,7 @@ export function createTimerViews(deps: TimerViewDeps) {
              quotes and apostrophes where hx-vals JSON would not). */
           parts.push(repeatEntryForm({ description: e.description ?? "", projectId: e.project_id }));
         }
-        parts.push(iconButton({ icon: "delete", label: "Delete entry", tip: "Delete entry", danger: true, attrs: `hx-delete="/entries/${e.id}" hx-target="#entry-${e.id}" hx-swap="outerHTML swap:220ms" data-confirm="Delete this entry? This cannot be undone." data-confirm-label="Delete entry"` }));
+        parts.push(iconButton({ icon: "delete", label: deleteLabel, tip: "Delete entry", danger: true, attrs: `hx-delete="/entries/${e.id}" hx-target="#entry-${e.id}" hx-swap="outerHTML swap:220ms" data-confirm="Delete this entry? This cannot be undone." data-confirm-label="Delete entry"` }));
       }
       actions = parts.join("");
     }
