@@ -156,7 +156,7 @@ export function paymentProofSection(o: PaymentProofSectionOptions): string {
         <a class="proof-name" href="${esc(p.href)}" target="_blank" rel="noopener">${esc(p.filename)}</a>
         <span class="proof-meta muted">${esc(p.meta)}</span>
         <span class="proof-icons">
-          <a class="ui-icon-btn" href="${esc(p.href)}" download="${esc(p.filename)}" data-tip="Download" aria-label="Download proof">${icon("download")}</a>
+          <a class="ui-icon-btn" href="${esc(p.href)}" download="${esc(p.filename)}" data-tip="Download" aria-label="Download proof, ${esc(p.filename)}">${icon("download")}</a>
           ${p.deleteHtml}
         </span>
       </div>`).join("");
