@@ -370,7 +370,7 @@ export function createCalendarViews(deps: CalendarViewDeps) {
       const base = h === "early" ? 0 : SUNDOWN, span = h === "early" ? EARLY : LATE;
       return `<div class="wk-band" data-half="${h}">` +
         `<button type="button" class="wk-fold" data-week-night="${h}" aria-expanded="false" data-tip="Open night · ${bandRange(h)}" aria-label="Open night, ${bandRange(h)}">${icon("moon")}</button>` +
-        `<button type="button" class="wk-axis-fold" data-week-night="${h}" aria-expanded="false" data-tip="Fold night" aria-label="Fold night, ${bandRange(h)}">${hours(base, span, 60, "down")}</button></div>`;
+        `<button type="button" class="wk-axis-fold" data-week-night="${h}" aria-expanded="false" data-tip="Open night" aria-label="Open night, ${bandRange(h)}">${hours(base, span, 60, "down")}</button></div>`;
     };
     const cols = Array.from({ length: 7 }, (_, i) => {
       const day = addDays(sun, i), d0 = dayIndex(day) * 1440;
