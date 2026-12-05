@@ -640,7 +640,7 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
         href: `/invoices/${inv.id}/payment-proof/${p.id}`,
         meta: `${fmtSize(p.size)} · ${shortYmd(instantDay(p.created_at, tz))}`,
         deleteHtml: `<form method="post" action="/invoices/${inv.id}/payment-proof/${p.id}/delete" class="inline">
-            ${iconButton({ icon: "delete", label: "Delete proof", danger: true, type: "submit", attrs: `data-confirm="Delete this proof of payment?" data-confirm-label="Delete proof"` })}
+            ${iconButton({ icon: "delete", label: `Delete proof, ${p.filename}`, tip: "Delete proof", danger: true, type: "submit", attrs: `data-confirm="Delete this proof of payment?" data-confirm-label="Delete proof"` })}
           </form>`,
       })),
     });
