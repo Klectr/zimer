@@ -49,6 +49,14 @@ describe("Day timeline chunks (/partial/cal/days)", () => {
     expect(html).not.toContain("tl-night is-open");
   });
 
+  test("every night fold button starts aria-expanded=\"true\" (#1665)", () => {
+    const { views } = setup();
+    const html = views.calDays("2026-09-20", 3, CHI)!;
+    const btns = html.match(/<button[^>]*class="tl-night-fold"[^>]*>/g) ?? [];
+    expect(btns.length).toBe(3); /* one per night; only visible while that night is open */
+    for (const b of btns) expect(b).toContain('aria-expanded="true"');
+  });
+
   test("rejects a bad date or a chunk outside 1–31 days", () => {
     const { views } = setup();
     expect(views.calDays("2026-02-30", 7, CHI)).toBeNull();
@@ -355,6 +363,16 @@ describe("week night-band aria-expanded sync (calendar.js, #1624)", async () => 
     expect(src).toContain('w.classList.toggle("open-" + wn.dataset.weekNight); syncNightBtns(w);');
     const load = src.slice(src.indexOf("function loadWeek(sun)"), src.indexOf("function syncNightBtns(w)"));
     expect(load).toContain('w.classList.toggle("open-late", !!late); syncNightBtns(w);');
+  });
+});
+
+describe("day night fold aria-expanded sync (calendar.js, #1665)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  test("slideNight mirrors the open state onto the fold button as well as the toggle", () => {
+    const body = src.slice(src.indexOf("function slideNight(n, open)"), src.indexOf("/* ---------- the Week"));
+    expect(body).toContain('n.querySelector(".tl-night-fold")');
+    expect(body).toContain('fold.setAttribute("aria-expanded", "true")');
+    expect(body).toContain('fold.setAttribute("aria-expanded", "false")');
   });
 });
 
