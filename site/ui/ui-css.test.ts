@@ -34,6 +34,18 @@ describe("legacy snapshot compat", () => {
   });
 });
 
+describe("nav drawer current row (#1643)", () => {
+  test("the active drawer row mirrors the sidebar's active treatment", () => {
+    const row = css.match(/\.nav-drawer-row\.is-active \{[^}]*\}/);
+    expect(row).not.toBeNull();
+    expect(row![0]).toContain("background: var(--color-primary-bg)");
+    expect(row![0]).toContain("color: var(--color-text)");
+    const icon = css.match(/\.nav-drawer-row\.is-active svg \{[^}]*\}/);
+    expect(icon).not.toBeNull();
+    expect(icon![0]).toContain("color: var(--color-primary)");
+  });
+});
+
 describe("native picker indicators (#1220)", () => {
   test("datalist, date, time and datetime-local indicators are hidden", () => {
     expect(css).toContain('input[list]::-webkit-calendar-picker-indicator');
@@ -82,6 +94,23 @@ describe("today column and card (#1271)", () => {
     /* #1579: the timeline's and the week's today labels go bold */
     expect(css).toContain(".tl-day.is-today .tl-day-name { font-weight: var(--font-weight-strong); }");
     expect(css).toContain(".wk-col.is-today .wk-label-day { font-weight: var(--font-weight-strong); }");
+  });
+});
+
+describe("week night fold toggle (#1626)", () => {
+  test("the folded toggle is visibility-hidden while its band is open, so it leaves the tab order", () => {
+    const open = css.match(/\.wk\.open-early [^{]*> \.wk-fold, \.wk\.open-late [^{]*> \.wk-fold \{[^}]*\}/);
+    expect(open).not.toBeNull();
+    expect(open![0]).toContain("opacity: 0");
+    expect(open![0]).toContain("pointer-events: none");
+    expect(open![0]).toContain("visibility: hidden");
+  });
+  test("reduced motion still wins over the open rule's delayed visibility transition", () => {
+    const rmStart = css.indexOf('@media (prefers-reduced-motion: reduce) { .wk-band,');
+    expect(rmStart).toBeGreaterThan(-1);
+    const rmBlock = css.slice(rmStart, css.indexOf("\n", rmStart));
+    expect(rmBlock).toContain('.wk.open-early .wk-band[data-half="early"] > .wk-fold');
+    expect(rmBlock).toContain("transition: none");
   });
 });
 

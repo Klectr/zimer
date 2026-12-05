@@ -34,7 +34,7 @@ function setup() {
         db.query("SELECT id, status FROM invoices WHERE id = ?").get(id),
     } as unknown as Statement,
     qInvoices: stubStatement(),
-    groupToLineItems: () => [],
+    groupToLineItems: () => [], clientCharges: () => [],
     unbilledEntries: () => [],
     getInvoice: (id: number) => ({ id, items: [], tax_rate: 0 }) as any,
     invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
@@ -97,7 +97,7 @@ describe("#984: CSRF guard on cookie-authed API mutations", () => {
       qRunning: stubStatement(), qOne: stubStatement(), qRange: stubStatement(),
       qInvoice: { get: (id: number) => db.query("SELECT id, status FROM invoices WHERE id = ?").get(id) } as unknown as Statement,
       qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: (id: number) => ({ id, items: [], tax_rate: 0 }) as any,
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
@@ -171,7 +171,7 @@ describe("GET /api/invoices list projection (#1279)", () => {
       qRunning: stubStatement(), qOne: stubStatement(), qRange: stubStatement(),
       qInvoice: stubStatement(),
       qInvoices: { all: () => [row, { ...row, id: 8, number: "INV-0008", sent_at: undefined, period_from: undefined, period_to: undefined }] } as unknown as Statement,
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
@@ -230,7 +230,7 @@ describe("GET /api/revenue uses the one-pass snapshot (#1367)", () => {
       db: new BunDatabase(":memory:"),
       qRunning: stubStatement(), qOne: stubStatement(), qRange: stubStatement(),
       qInvoice: stubStatement(), qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
@@ -280,7 +280,7 @@ describe("invoice detail projection (#1281)", () => {
       qRunning: stubStatement(), qOne: stubStatement(), qRange: stubStatement(),
       qInvoice: { get: (id: number) => db.query("SELECT id, status FROM invoices WHERE id = ?").get(id) } as unknown as Statement,
       qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => fullRow() as any,
       invoiceTotals: (items: any[], taxRate: number) => {
         const subtotal = items.reduce((a: number, it: any) => a + it.amount, 0);
@@ -340,7 +340,7 @@ describe("invoice detail projection (#1281)", () => {
   });
   test("POST response uses the same projection", async () => {
     const tenant = detailTenant();
-    tenant.db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT)`);
+    tenant.db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT, kind TEXT NOT NULL DEFAULT 'hourly')`);
     tenant.db.exec(`CREATE TABLE time_entries (id INTEGER PRIMARY KEY, invoice_id INTEGER)`);
     tenant.db.exec(`ALTER TABLE invoices ADD COLUMN client_id INTEGER`);
     tenant.db.exec(`ALTER TABLE invoices ADD COLUMN number TEXT`);
@@ -366,7 +366,7 @@ describe("invoice detail projection (#1281)", () => {
   });
   function periodTenant() {
     const tenant = detailTenant();
-    tenant.db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT)`);
+    tenant.db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT, kind TEXT NOT NULL DEFAULT 'hourly')`);
     tenant.db.exec(`CREATE TABLE time_entries (id INTEGER PRIMARY KEY, invoice_id INTEGER)`);
     for (const col of ["client_id INTEGER", "number TEXT", "issue_date TEXT", "due_date TEXT",
       "tax_rate REAL DEFAULT 0", "notes TEXT DEFAULT ''", "internal_notes TEXT DEFAULT ''",
@@ -412,7 +412,7 @@ describe("POST /api/invoices date validation (#1436)", () => {
     db.exec(`CREATE TABLE invoices (id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT 'draft', paid_at TEXT)`);
     db.exec(`CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT, color TEXT, rate REAL)`);
     db.query("INSERT INTO clients (id, name) VALUES (3, 'Acme')").run();
-    db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT)`);
+    db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT, kind TEXT NOT NULL DEFAULT 'hourly')`);
     db.exec(`CREATE TABLE time_entries (id INTEGER PRIMARY KEY, invoice_id INTEGER)`);
     for (const col of ["client_id INTEGER", "number TEXT", "issue_date TEXT", "due_date TEXT",
       "tax_rate REAL DEFAULT 0", "notes TEXT DEFAULT ''", "internal_notes TEXT DEFAULT ''",
@@ -423,7 +423,7 @@ describe("POST /api/invoices date validation (#1436)", () => {
       qRunning: stubStatement(), qOne: stubStatement(), qRange: stubStatement(),
       qInvoice: { get: (id: number) => db.query("SELECT id, status FROM invoices WHERE id = ?").get(id) } as unknown as Statement,
       qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: (id: number) => db.query("SELECT * FROM invoices WHERE id = ?").get(id) as any,
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
@@ -511,7 +511,7 @@ describe("API rate validation (#1440)", () => {
     /* Seed name is not 'Acme': the client-create tests below post that name. */
     db.query("INSERT INTO clients (id, name) VALUES (3, 'Seed Co')").run();
     db.exec(`CREATE TABLE invoices (id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT 'draft', paid_at TEXT)`);
-    db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT)`);
+    db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT, kind TEXT NOT NULL DEFAULT 'hourly')`);
     db.exec(`CREATE TABLE time_entries (id INTEGER PRIMARY KEY, invoice_id INTEGER)`);
     for (const col of ["client_id INTEGER", "number TEXT", "issue_date TEXT", "due_date TEXT",
       "tax_rate REAL DEFAULT 0", "notes TEXT DEFAULT ''", "internal_notes TEXT DEFAULT ''",
@@ -522,7 +522,7 @@ describe("API rate validation (#1440)", () => {
       qRunning: stubStatement(), qOne: stubStatement(), qRange: stubStatement(),
       qInvoice: { get: (id: number) => db.query("SELECT id, status FROM invoices WHERE id = ?").get(id) } as unknown as Statement,
       qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: (id: number) => db.query("SELECT * FROM invoices WHERE id = ?").get(id) as any,
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
@@ -738,7 +738,7 @@ describe("API name validation (#1456)", () => {
       db,
       qRunning: stubStatement(), qOne: stubStatement(), qRange: stubStatement(),
       qInvoice: stubStatement(), qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => null,
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
@@ -873,7 +873,7 @@ describe("PATCH /api/entries/:id timestamp normalization (#1432)", () => {
     const tenant = {
       db, qRunning: stubStatement(), qOne, qRange: stubStatement(),
       qInvoice: stubStatement(), qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
@@ -1052,7 +1052,7 @@ describe("timer stop end time (#1452)", () => {
     const tenant = {
       db, qRunning: q, qOne: q, qRange: stubStatement(),
       qInvoice: stubStatement(), qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
@@ -1086,7 +1086,7 @@ describe("API entry project_id validation (#1458)", () => {
     const tenant = {
       db, qRunning, qOne, qRange: stubStatement(),
       qInvoice: stubStatement(), qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => null, invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
       stripeLinkFor: async () => ({}),
@@ -1203,7 +1203,7 @@ describe("POST /api/invoices client existence (#1468)", () => {
     db.exec(`CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT, color TEXT, rate REAL)`);
     db.query("INSERT INTO clients (id, name) VALUES (3, 'Acme')").run();
     db.exec(`CREATE TABLE invoices (id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT 'draft', paid_at TEXT)`);
-    db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT)`);
+    db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT, kind TEXT NOT NULL DEFAULT 'hourly')`);
     db.exec(`CREATE TABLE time_entries (id INTEGER PRIMARY KEY, invoice_id INTEGER)`);
     for (const col of ["client_id INTEGER", "number TEXT", "issue_date TEXT", "due_date TEXT",
       "tax_rate REAL DEFAULT 0", "notes TEXT DEFAULT ''", "internal_notes TEXT DEFAULT ''",
@@ -1215,7 +1215,7 @@ describe("POST /api/invoices client existence (#1468)", () => {
       qInvoice: { get: (id: number) => db.query("SELECT id, status FROM invoices WHERE id = ?").get(id) } as unknown as Statement,
       qInvoices: stubStatement(),
       groupToLineItems: () => [{ description: "Work", hours: 2, rate: 50, entry_ids: [] }],
-      unbilledEntries: () => [{ id: 1 }],
+      unbilledEntries: () => [{ id: 1 }], clientCharges: () => [],
       getInvoice: (id: number) => db.query("SELECT * FROM invoices WHERE id = ?").get(id) as any,
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => `INV-${String(++seq).padStart(4, "0")}`, mintPublicToken: () => "tok",
@@ -1277,6 +1277,40 @@ describe("POST /api/invoices client existence (#1468)", () => {
     const rows = tenant.db.query("SELECT client_id FROM invoices ORDER BY id").all() as any[];
     expect(rows).toEqual([{ client_id: null }, { client_id: null }, { client_id: null }]);
   });
+
+  /* #1209: fixed (flat-charge) lines. */
+  const lines = (tenant: any) => tenant.db.query("SELECT description, hours, rate, amount, kind FROM invoice_items ORDER BY id").all();
+
+  test("from/to adds the client's recurring charges as fixed lines after the time (#1209)", async () => {
+    const tenant = invTenant();
+    tenant.clientCharges = () => [{ id: 1, client_id: 3, description: "Claude stipend", amount: 100, created_at: "" }];
+    expect((await post(tenant, { client_id: 3, from: "2026-11-07", to: "2026-11-20", rate: 50 })).status).toBe(201);
+    expect(lines(tenant)).toEqual([
+      { description: "Work", hours: 2, rate: 50, amount: 100, kind: "hourly" },
+      { description: "Claude stipend", hours: 0, rate: 0, amount: 100, kind: "fixed" },
+    ]);
+  });
+
+  test("items[] accepts {kind: fixed, amount}; zero drops the row, negative or garbage is a 400 (#1209)", async () => {
+    const tenant = invTenant();
+    const ok = await post(tenant, { client_id: 3, items: [item, { kind: "fixed", description: "Stipend", amount: 100 }, { kind: "fixed", amount: 0 }] });
+    expect(ok.status).toBe(201);
+    expect(lines(tenant)).toEqual([
+      { description: "Work", hours: 1, rate: 100, amount: 100, kind: "hourly" },
+      { description: "Stipend", hours: 0, rate: 0, amount: 100, kind: "fixed" },
+    ]);
+    for (const amount of [-5, "abc", 1e308 * 10]) {
+      const bad = await post(tenant, { client_id: 3, items: [{ kind: "fixed", description: "X", amount }] });
+      expect(bad.status).toBe(400);
+    }
+    expect(count(tenant)).toBe(1);
+  });
+
+  test("a charge-only invoice (no time) is created (#1209)", async () => {
+    const tenant = invTenant();
+    expect((await post(tenant, { client_id: 3, items: [{ kind: "fixed", description: "Stipend", amount: 100 }] })).status).toBe(201);
+    expect(lines(tenant)).toEqual([{ description: "Stipend", hours: 0, rate: 0, amount: 100, kind: "fixed" }]);
+  });
 });
 
 describe("POST /api/invoices entry_id linkability (#1470)", () => {
@@ -1288,7 +1322,7 @@ describe("POST /api/invoices entry_id linkability (#1470)", () => {
     db.exec(`CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT, client_id INTEGER)`);
     db.query("INSERT INTO projects (id, name, client_id) VALUES (10, 'Site', 3), (11, 'OtherSite', 4)").run();
     db.exec(`CREATE TABLE invoices (id INTEGER PRIMARY KEY, status TEXT NOT NULL DEFAULT 'draft', paid_at TEXT)`);
-    db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT)`);
+    db.exec(`CREATE TABLE invoice_items (id INTEGER PRIMARY KEY, invoice_id INTEGER, description TEXT, hours REAL, rate REAL, amount REAL, date_from TEXT, date_to TEXT, kind TEXT NOT NULL DEFAULT 'hourly')`);
     db.exec(`CREATE TABLE time_entries (id INTEGER PRIMARY KEY, project_id INTEGER, description TEXT, start_time TEXT, end_time TEXT, invoice_id INTEGER, billable INTEGER NOT NULL DEFAULT 1, tz TEXT)`);
     /* 1: finished + unbilled, client 3 — linkable. 2: already invoiced.
        3: still running. 4: finished + unbilled, but client 4's time. */
@@ -1306,7 +1340,7 @@ describe("POST /api/invoices entry_id linkability (#1470)", () => {
       qRunning: stubStatement(), qOne: stubStatement(), qRange: stubStatement(),
       qInvoice: { get: (id: number) => db.query("SELECT id, status FROM invoices WHERE id = ?").get(id) } as unknown as Statement,
       qInvoices: stubStatement(),
-      groupToLineItems: () => [],
+      groupToLineItems: () => [], clientCharges: () => [],
       unbilledEntries: () => [],
       getInvoice: (id: number) => db.query("SELECT * FROM invoices WHERE id = ?").get(id) as any,
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
@@ -1373,6 +1407,7 @@ describe("API deletes of missing rows return 404 (#1482)", () => {
     db.exec(`CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT, color TEXT, rate REAL)`);
     db.exec(`CREATE TABLE projects (id INTEGER PRIMARY KEY, name TEXT, client_id INTEGER)`);
     db.exec(`CREATE TABLE time_entries (id INTEGER PRIMARY KEY, project_id INTEGER, description TEXT, start_time TEXT, end_time TEXT, invoice_id INTEGER, billable INTEGER NOT NULL DEFAULT 1, tz TEXT)`);
+    db.exec(`CREATE TABLE client_charges (id INTEGER PRIMARY KEY, client_id INTEGER, description TEXT, amount REAL)`); /* #1209 */
     db.exec(`CREATE TABLE invoices (id INTEGER PRIMARY KEY, client_id INTEGER)`);
     db.query("INSERT INTO clients (id, name) VALUES (1, 'Acme')").run();
     db.query("INSERT INTO projects (id, name, client_id) VALUES (1, 'Website', 1)").run();
@@ -1383,7 +1418,7 @@ describe("API deletes of missing rows return 404 (#1482)", () => {
       qOne: db.query("SELECT *, NULL AS invoice_status FROM time_entries WHERE id = ?"),
       qRange: stubStatement(),
       qInvoice: stubStatement(), qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => null,
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",
@@ -1449,7 +1484,7 @@ describe("GET /api/entries range validation (#1494)", () => {
       qOne: stubStatement(),
       qRange: db.query("SELECT * FROM time_entries WHERE start_time >= ? AND start_time < ? ORDER BY start_time DESC"),
       qInvoice: stubStatement(), qInvoices: stubStatement(),
-      groupToLineItems: () => [], unbilledEntries: () => [],
+      groupToLineItems: () => [], clientCharges: () => [], unbilledEntries: () => [],
       getInvoice: () => null,
       invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),
       nextInvoiceNumber: () => "INV-0001", mintPublicToken: () => "tok",

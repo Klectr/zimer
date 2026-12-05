@@ -14,5 +14,5 @@ export function trendDelta(o: TrendDeltaOptions): string {
   const trend = o.pct > 0 ? "trend_up" : o.pct < 0 ? "trend_down" : "trend_flat";
   const dir = o.pct > 0 ? "up" : o.pct < 0 ? "down" : "unchanged";
   const text = `${Math.abs(o.pct)}% ${dir} ${o.vs}`;
-  return `<span class="muted cal-delta" aria-label="${esc(text)}">${icon(trend)} ${esc(text)}</span>`;
+  return `<span class="muted cal-delta">${icon(trend)} ${esc(text)}</span>`;
 }

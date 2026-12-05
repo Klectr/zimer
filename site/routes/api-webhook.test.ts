@@ -38,7 +38,7 @@ function setup(sigOk: boolean) {
         db.query("SELECT id, status FROM invoices WHERE id = ?").get(id),
     } as unknown as Statement,
     qInvoices: stubStatement(),
-    groupToLineItems: () => [],
+    groupToLineItems: () => [], clientCharges: () => [],
     unbilledEntries: () => [],
     getInvoice: (id: number) => ({ id, items: [], tax_rate: 0 }) as any,
     invoiceTotals: () => ({ subtotal: 0, tax: 0, total: 0 }),

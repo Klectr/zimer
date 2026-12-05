@@ -151,7 +151,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
   <title>${esc(title)} · Zimer</title>
-  <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>
   ${phHead}
   <link rel="stylesheet" href="${staticUrl("style.css")}">
   ${themeStyle()}
@@ -178,7 +178,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
     <div class="ui-shell-main">
       <header class="ui-mobile-head" data-enter="1">
         ${logoLockup()}
-        ${iconButton({ icon: "menu", label: "Open menu", id: "appbar-menu-btn", tip: null, attrs: `aria-haspopup="dialog"` })}
+        ${iconButton({ icon: "menu", label: "Open menu", id: "appbar-menu-btn", tip: null, attrs: `aria-haspopup="dialog" aria-expanded="false"` })}
       </header>
       ${/* #923: trial-expiry nudge — strip at the top of the content column;
            the thunk resolves the hosted trial state per user. */ trialBanner ? trialBanner() : ""}
@@ -191,7 +191,7 @@ export function createLayoutViews(qRunning: Statement, themeCss?: () => string, 
   ${/* #355: the settings scrim is a direct body child — inside the app bar it
        would be trapped in the header's stacking context and paint below the
        bottom navigation bar. The entry edit scrim rides along for the same
-       reason (#903), and so does the #949 navigation drawer. */ appNavDrawer(demoRow ? demoRow() : "")}${toastTrigger()}${clientDayScript()}${entryDialog()}
+       reason (#903), and so does the #949 navigation drawer. */ appNavDrawer(demoRow ? demoRow() : "", active === "settings")}${toastTrigger()}${clientDayScript()}${entryDialog()}
   </body>
   </html>`;
   }
@@ -319,10 +319,10 @@ function shellActions(): string {
     are undiscoverable on touch. Rendered as a direct body child (#355
     stacking context). Desktop never shows the hamburger, so the drawer is
     unreachable there. */
-function appNavDrawer(demoRowHtml: string = ""): string {
+function appNavDrawer(demoRowHtml: string = "", settingsCurrent: boolean = false): string {
   return navDrawer({
     rows: [
-      { icon: "settings", label: "Settings", href: "/settings" },
+      { icon: "settings", label: "Settings", href: "/settings", current: settingsCurrent },
       { icon: "logout", label: "Log out", postAction: "/logout" },
     ],
     extraHtml: demoRowHtml,

@@ -22,6 +22,8 @@ export type PdfLineItem = {
   amount: number;
   dateFrom?: string | null; // #243: YYYY-MM-DD, per-line billing dates
   dateTo?: string | null;
+  /** #1209: a flat charge — Hours and Rate print as a dash. */
+  fixed?: boolean;
 };
 
 /** #899: one day of tracked time behind the invoice (YYYY-MM-DD). */
@@ -440,9 +442,9 @@ function drawModern(inv: PdfInvoice, doc: PdfDoc) {
     if (i % 2 === 1) doc.fill(M, doc.y - 8 - extra, RIGHT - M, RH + extra, PAPER);
     doc.text(C_DATE + 10, doc.y - 2, 10, lineDate(it));
     descLines.forEach((l, k) => doc.text(C_DESC + 10, doc.y - 2 - k * LINE_H, 10, l));
-    const hours = (Math.round(it.hours * 100) / 100).toFixed(2);
+    const hours = it.fixed ? "—" : (Math.round(it.hours * 100) / 100).toFixed(2);
     doc.rtext(C_HOURS, doc.y - 2, 10, hours);
-    doc.rtext(C_RATE, doc.y - 2, 10, money(it.rate));
+    doc.rtext(C_RATE, doc.y - 2, 10, it.fixed ? "—" : money(it.rate));
     doc.rtext(C_AMT - 10, doc.y - 2, 10, money(it.amount));
     doc.y -= RH + extra;
   });

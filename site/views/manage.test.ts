@@ -451,6 +451,25 @@ describe("theme section (#884)", () => {
   });
 });
 
+/* #1647: the theme dots and the daily-target slot are htmx swap targets
+   (the POSTs return only those controls), so each target id must render
+   exactly once in its standalone section — a second copy on the section
+   card makes the id duplicate and the swap replace the whole card. */
+describe("settings section target ids (#1647)", () => {
+  test("theme section renders id=\"theme-section\" once, on the dots", () => {
+    const { db } = testDb();
+    const html = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] }).themeSectionHtml();
+    expect(html.match(/id="theme-section"/g)!.length).toBe(1);
+    expect(html).toContain('<div class="ui-theme-dots" id="theme-section"');
+  });
+  test("daily-target section renders id=\"daily-target\" once, on the control slot", () => {
+    const { db } = testDb();
+    const html = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] }).dailyTargetSection();
+    expect(html.match(/id="daily-target"/g)!.length).toBe(1);
+    expect(html).toContain('<div class="ui-setting-control" id="daily-target"');
+  });
+});
+
 /* #1218: the tracking card style means "a timer is running" — the
    add-client card must not borrow it as decoration. */
 describe("add-client card (#1218)", () => {
@@ -648,5 +667,27 @@ describe("client dialog scrolling", () => {
     expect(css).toContain(".cd-tabbed #client-dialog-projects .ui-list-scroll { min-height: 128px; }");
     expect(css).toContain(".cd-tabbed #cd-tabs-projects-panel:not([hidden]) { display: flex; flex-direction: column; overflow-y: auto; }");
     expect(css).toMatch(/\.cd-foot \{ flex: none;[^}]*margin-top: auto;/);
+  });
+});
+
+/** #1209: the client dialog's Charges tab — add form, the client's
+ *  recurring charges with remove actions, and the tab count. */
+describe("client dialog Charges tab (#1209)", () => {
+  test("lists the client's charges with amount and a remove action; the tab counts them", () => {
+    const { db, client: c } = testDb();
+    db.query("INSERT INTO client_charges (client_id, description, amount) VALUES (?, 'Claude stipend', 100)").run(c.id);
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    const html = views.clientDialogBody({ kind: "client", client: c });
+    expect(html).toContain('id="client-dialog-charges"');
+    expect(html).toContain(`hx-post="/clients/${c.id}/charges"`);
+    expect(html).toContain("Claude stipend");
+    expect(html).toContain("$100.00 · every Zinvoice");
+    expect(html).toContain('hx-post="/client-charges/1/delete"');
+    expect(html).toMatch(/Charges[\s\S]{0,200}>1</);
+  });
+  test("no charges shows the empty line", () => {
+    const { db, client: c } = testDb();
+    const views = createManageViews({ db, layout: (_t: string, b: string) => b, unbilledByClient: () => [] });
+    expect(views.clientDialogCharges(c.id)).toContain("No recurring charges.");
   });
 });

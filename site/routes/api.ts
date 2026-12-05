@@ -24,6 +24,7 @@ export interface ApiTenant {
   qInvoices: Statement;
   groupToLineItems: (groups: any[], rate: number) => any[];
   unbilledEntries: (clientId: number, from: string, to: string) => any[];
+  clientCharges: (clientId: number) => import("../lib/types.ts").ClientCharge[]; /* #1209 */
   getInvoice: (id: number) => (Invoice & { items: InvoiceItem[] }) | null;
   invoiceTotals: (items: InvoiceItem[], taxRate: number) => { subtotal: number; tax: number; total: number };
   nextInvoiceNumber: () => string;
@@ -300,7 +301,7 @@ export function createApiRouter(deps: ApiDeps) {
               return json({ error: "subscription_inactive" }, 403);
             const {
               db, qRunning, qOne, qRange, qInvoice, qInvoices,
-              groupToLineItems, unbilledEntries, getInvoice,
+              groupToLineItems, unbilledEntries, getInvoice, clientCharges,
               invoiceTotals, nextInvoiceNumber, mintPublicToken, stripeLinkFor,
               revenueSnapshot,
               freezeInvoiceSnapshots,
@@ -500,6 +501,7 @@ export function createApiRouter(deps: ApiDeps) {
               db.transaction(() => {
                 db.query("UPDATE projects SET client_id = NULL WHERE client_id = ?").run(Number(m[1]));
                 db.query("UPDATE invoices SET client_id = NULL WHERE client_id = ?").run(Number(m[1]));
+                db.query("DELETE FROM client_charges WHERE client_id = ?").run(Number(m[1])); /* #1209 */
                 db.query("DELETE FROM clients WHERE id = ?").run(Number(m[1]));
               })();
               return new Response(null, { status: 204 });
@@ -584,7 +586,7 @@ export function createApiRouter(deps: ApiDeps) {
               const taxRate = nonNegativeRate(body.tax_rate);
               if (taxRate === null || !Number.isFinite(round2(taxRate)))
                 return json({ error: "tax_rate must be a number at or above 0" }, 400);
-              let items: { description: string; hours: number; rate: number; entry_ids?: number[] }[];
+              let items: { description: string; hours: number; rate: number; entry_ids?: number[]; kind?: string; amount?: number }[];
               const callerItems = Array.isArray(body.items);
               /* #1514: mirror the web wizard's groups bound (#1512) — a
                  caller-supplied items[] is looped over several times and
@@ -627,6 +629,20 @@ export function createApiRouter(deps: ApiDeps) {
                 items = groupToLineItems(
                   unbilledEntries(clientId!, rangeFrom, rangeTo),
                   rate);
+                /* #1209: the client's recurring charges ride along as fixed
+                   lines, as the web wizard pre-fills them. */
+                for (const c of clientCharges(clientId!))
+                  items.push({ kind: "fixed", description: c.description, hours: 0, rate: 0, amount: c.amount });
+              }
+              /* #1209: a fixed line ({kind:"fixed", description, amount}) is
+                 a flat charge — amount at or above 0 (0 drops the row), no
+                 hours, rate, dates or entries. */
+              const isFixed = (it: unknown) => (it as any)?.kind === "fixed";
+              for (const it of items) {
+                if (!isFixed(it)) continue;
+                const a = nonNegativeRate((it as any).amount);
+                if (a === null || !Number.isFinite(round2(a)))
+                  return json({ error: "amount must be a number at or above 0" }, 400);
               }
               /* #1436: per-line billing dates are stored dates too —
                  validate caller-supplied ones the same way. */
@@ -661,7 +677,13 @@ export function createApiRouter(deps: ApiDeps) {
                   return json({ error: "line amount (hours x rate) is too large" }, 400);
               }
               const clean = items
-                .map(it => ({
+                .map(it => isFixed(it) ? {
+                  kind: "fixed",
+                  description: String(it.description || "Charge"),
+                  hours: 0, rate: 0, amount: round2(Number((it as any).amount) || 0),
+                  entry_ids: [] as number[], date_from: null, date_to: null,
+                } : {
+                  kind: "hourly",
                   description: String(it.description || "Time"),
                   hours: round2(Number(it.hours) || 0),
                   rate: round2(Number(it.rate) || 0),
@@ -669,8 +691,9 @@ export function createApiRouter(deps: ApiDeps) {
                   /* #243: optional per-line billing dates */
                   date_from: validYmd(it.date_from),
                   date_to: validYmd(it.date_to),
-                }))
-                .filter(it => it.hours > 0);
+                  amount: round2(round2(Number(it.hours) || 0) * round2(Number(it.rate) || 0)),
+                })
+                .filter(it => it.kind === "fixed" ? it.amount > 0 : it.hours > 0);
               /* #1470: caller-supplied entry_ids are linked verbatim below —
                  each one must be billable to this invoice, or the create
                  would steal an entry off another invoice, invoice a running
@@ -690,7 +713,7 @@ export function createApiRouter(deps: ApiDeps) {
                  derived totals can still overflow — rows summing past the
                  finite range, or a finite subtotal x tax_rate. Reject
                  before insert so detail/list never project null totals. */
-              const subtotal = round2(clean.reduce((a, it) => a + round2(it.hours * it.rate), 0));
+              const subtotal = round2(clean.reduce((a, it) => a + it.amount, 0));
               const tax = round2(subtotal * taxRate / 100);
               if (!Number.isFinite(subtotal) || !Number.isFinite(tax) || !Number.isFinite(round2(subtotal + tax)))
                 return json({ error: "invoice total is too large" }, 400);
@@ -712,11 +735,11 @@ export function createApiRouter(deps: ApiDeps) {
                   String(body.internal_notes || ""),
                   periodFrom, periodTo) as any; /* #302 */
               const insItem = db.query(
-                "INSERT INTO invoice_items (invoice_id, description, hours, rate, amount, date_from, date_to) VALUES (?, ?, ?, ?, ?, ?, ?)");
+                "INSERT INTO invoice_items (invoice_id, description, hours, rate, amount, date_from, date_to, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
               const linkEntry = db.query("UPDATE time_entries SET invoice_id = ? WHERE id = ?");
               db.transaction(() => {
                 for (const it of clean) {
-                  insItem.run(inv.id, it.description, it.hours, it.rate, round2(it.hours * it.rate), it.date_from, it.date_to);
+                  insItem.run(inv.id, it.description, it.hours, it.rate, it.amount, it.date_from, it.date_to, it.kind);
                   for (const eid of it.entry_ids) linkEntry.run(inv.id, eid);
                 }
               })();

@@ -155,6 +155,14 @@ describe("Week (/partial/cal/week)", () => {
     expect(html).not.toMatch(/class="wk open-/);
   });
 
+  test("every night-band toggle starts with aria-expanded=\"false\" (#1624)", () => {
+    const { views } = setup();
+    const html = views.calWeek("2026-09-20", CHI);
+    const btns = html.match(/<button[^>]*data-week-night="[^"]*"[^>]*>/g) ?? [];
+    expect(btns.length).toBe(18); /* per half: 2 axis toggles + 1 per day column */
+    for (const b of btns) expect(b).toContain('aria-expanded="false"');
+  });
+
   test("the week's stats: totals, the target bar, a Zinvoice nudge for unbilled time, and the CSV export", () => {
     const { add, views } = setup();
     add("2026-09-21T14:00:00.000Z", "2026-09-21T16:00:00.000Z");
@@ -181,6 +189,12 @@ describe("calendar page", () => {
     expect(html).toContain('data-cal-nav="next"');
     expect(html).toMatch(/<script src="\/static\/calendar\.js[^"]*" defer>/);
     expect(html).toContain('id="cal-scrim"');
+  });
+
+  test("the focusable Day timeline carries a group role, so its label is announced (#1639)", () => {
+    const { views } = setup();
+    const html = views.calendarPage();
+    expect(html).toContain('<div class="tl" tabindex="0" role="group" aria-label="Timeline of days">');
   });
 
   test("?view=week opens the Week, and a day or week carries through", () => {
@@ -229,6 +243,80 @@ describe("bounceTarget (calendar.js, #1595)", async () => {
   });
 });
 
+/** #1620: Escape closes the stats/Key popovers; focus inside one (the
+ *  stats pop's Zinvoice / Export links) must return to its button instead
+ *  of being dropped to <body> when the popover hides. */
+describe("popReturnTarget (calendar.js, #1620)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  const body = src.slice(src.indexOf("function popReturnTarget("), src.indexOf("/* the header button mirrors"));
+  const popReturnTarget = new Function(`${body}; return popReturnTarget;`)() as
+    (active: unknown, sPop: unknown, kPop: unknown, sBtn: unknown, kBtn: unknown) => unknown;
+  const sBtn = { id: "stats" }, kBtn = { id: "key" };
+  const link = { id: "link" };
+  const popWith = (el: unknown) => ({ contains: (x: unknown) => x === el });
+  test("focus inside the stats pop returns to the stats button", () => {
+    expect(popReturnTarget(link, popWith(link), popWith(null), sBtn, kBtn)).toBe(sBtn);
+  });
+  test("focus inside the Key pop returns to the Key button", () => {
+    expect(popReturnTarget(link, popWith(null), popWith(link), sBtn, kBtn)).toBe(kBtn);
+  });
+  test("focus outside both pops, or none, returns nowhere", () => {
+    expect(popReturnTarget(link, popWith(null), popWith(null), sBtn, kBtn)).toBeNull();
+    expect(popReturnTarget(null, popWith(link), popWith(link), sBtn, kBtn)).toBeNull();
+    expect(popReturnTarget(link, null, null, sBtn, kBtn)).toBeNull();
+  });
+  test("the Escape handler closes both pops and focuses the returned button", () => {
+    const at = src.indexOf("var backBtn = popReturnTarget(document.activeElement, statsPop, keyPop, statsBtn, keyBtn);");
+    expect(at).toBeGreaterThan(-1);
+    const esc = src.slice(at, at + 300);
+    expect(esc).toContain("setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false);");
+    expect(esc).toContain("if (backBtn) backBtn.focus();");
+  });
+});
+
+/** #1628: the calendar's keys (arrows step the view / move cards, Escape
+ *  closes the popovers) must not act behind another open modal — the nav
+ *  drawer, the tkConfirm dialog, or the entry/client dialogs. #1611 fixed
+ *  the same leak for the t shortcut; the calendar handler is guarded by
+ *  blockedByOtherModal, which ignores the calendar's own dialog and any
+ *  scrim still carrying [hidden]. */
+describe("blockedByOtherModal (calendar.js, #1628)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  const body = src.slice(src.indexOf("function blockedByOtherModal("), src.indexOf("var kbTimer = null;"));
+  const blockedByOtherModal = new Function(`${body}; return blockedByOtherModal;`)() as
+    (own: unknown, scrims: unknown[]) => boolean;
+  const own = { hidden: true };
+  test("no other scrim, or only hidden ones, does not block", () => {
+    expect(blockedByOtherModal(own, [])).toBe(false);
+    expect(blockedByOtherModal(own, [own])).toBe(false);
+    expect(blockedByOtherModal(own, [{ hidden: true }, { hidden: true }])).toBe(false);
+    expect(blockedByOtherModal(own, [null, undefined])).toBe(false);
+  });
+  test("the calendar's own open dialog does not block itself", () => {
+    const open = { hidden: false };
+    expect(blockedByOtherModal(open, [open])).toBe(false);
+  });
+  test("any other open scrim blocks", () => {
+    expect(blockedByOtherModal(own, [{ hidden: false }])).toBe(true);
+    expect(blockedByOtherModal(own, [{ hidden: true }, { hidden: false }])).toBe(true);
+  });
+  test("stacked: another open scrim blocks even while the calendar's own dialog is open", () => {
+    const open = { hidden: false };
+    expect(blockedByOtherModal(open, [open, { hidden: false }])).toBe(true);
+    expect(blockedByOtherModal(open, [{ hidden: false }, open])).toBe(true);
+  });
+  test("#1630: the click handler guards the popover-closing line the same way", () => {
+    const line = 'if (!blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim")) && !t.closest(".cal-pop-anchor")) { setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false); }';
+    expect(src).toContain(line);
+  });
+  test("the keydown handler checks the guard before its own dialog handling", () => {
+    const guard = 'if (blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim"))) return;';
+    const at = src.indexOf(guard);
+    expect(at).toBeGreaterThan(-1);
+    expect(at).toBeLessThan(src.indexOf("if (!scrim.hidden) {"));
+  });
+});
+
 /** The client's no-overlap placement (site/static/calendar.js): a moved
  *  entry lands at the nearest free start that fits its whole length. */
 describe("no-overlap fit (calendar.js)", async () => {
@@ -250,6 +338,20 @@ describe("no-overlap fit (calendar.js)", async () => {
  *  line, so the grid was fit for a taller box than it ended up in and the
  *  bottom night band hung below the container; and nothing re-fit when the
  *  Week box's own height changed later. */
+describe("week night-band aria-expanded sync (calendar.js, #1624)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  test("syncNightBtns mirrors the open-early/open-late classes onto every toggle for the half", () => {
+    const body = src.slice(src.indexOf("function syncNightBtns(w)"), src.indexOf("function syncWeek()"));
+    expect(body).toContain('w.classList.contains("open-" + h)');
+    expect(body).toContain('b.setAttribute("aria-expanded", String(open))');
+  });
+  test("the band click handler and loadWeek both sync after toggling", () => {
+    expect(src).toContain('w.classList.toggle("open-" + wn.dataset.weekNight); syncNightBtns(w);');
+    const load = src.slice(src.indexOf("function loadWeek(sun)"), src.indexOf("function syncNightBtns(w)"));
+    expect(load).toContain('w.classList.toggle("open-late", !!late); syncNightBtns(w);');
+  });
+});
+
 describe("week fit ordering (calendar.js, #1607)", async () => {
   const src = await Bun.file("site/static/calendar.js").text();
   test("loadWeek syncs the header before fitting the grid", () => {

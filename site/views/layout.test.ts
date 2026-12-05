@@ -24,6 +24,13 @@ describe("layout theme override (#884)", () => {
     expect(head).toMatch(/href="\/static\/style\.css\?v=[0-9a-f]{12}"/);
     expect(head).toMatch(/src="\/static\/dialog\.js\?v=[0-9a-f]{12}"/);
   });
+  test("htmx loads the exact dist URL (no redirect) with SRI (#1636)", () => {
+    const { layout } = createLayoutViews(noRunning, () => "");
+    const head = layout("T", "body");
+    expect(head).toContain(
+      '<script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48S+jvZoztPfvwD79OC/LTtG6dMp+" crossorigin="anonymous"></script>',
+    );
+  });
   test("default theme emits pumpkin values", () => {
     const { layout } = createLayoutViews(noRunning, () => themeCss(themeKey("")));
     expect(layout("T", "body")).toContain("--primary:#fb923c");
@@ -146,6 +153,27 @@ describe("layout nav drawer close fade (#1195)", () => {
     const capture = body.indexOf("var gen=drawerGen, done=false,", close);
     expect(capture).toBeGreaterThan(bump);
     expect(body.indexOf("if(done||gen!==drawerGen) return;", close)).toBeGreaterThan(capture);
+  });
+});
+
+/** #1622: the menu button syncs aria-expanded with the drawer, like every
+ *  other toggle in the app (sidebar rail, calendar popovers). */
+describe("layout nav drawer aria-expanded (#1622)", () => {
+  test("menu button starts collapsed and the drawer script syncs it on open and close", () => {
+    const { layout } = createLayoutViews(noRunning);
+    const body = layout("T", "body");
+    const btn = body.indexOf('id="appbar-menu-btn"');
+    expect(btn).toBeGreaterThan(-1);
+    expect(body.slice(btn, body.indexOf(">", btn))).toContain('aria-expanded="false"');
+    const script = body.indexOf("getElementById('nav-drawer-scrim')");
+    const open = body.indexOf("function open(){", script);
+    const close = body.indexOf("function close(refocus){", script);
+    const onKey = body.indexOf("function onKey(e){", script);
+    expect(open).toBeGreaterThan(-1);
+    expect(close).toBeGreaterThan(open);
+    expect(onKey).toBeGreaterThan(close);
+    expect(body.slice(open, close)).toContain("btn.setAttribute('aria-expanded','true');");
+    expect(body.slice(close, onKey)).toContain("btn.setAttribute('aria-expanded','false');");
   });
 });
 
@@ -400,6 +428,21 @@ describe("layout navigation drawer (#949)", () => {
     const drawer = body.slice(body.indexOf('id="nav-drawer-scrim"'), body.indexOf("</nav>", body.indexOf('id="nav-drawer-scrim"')));
     expect(drawer).toContain('action="/demo/load"');
     expect(drawer).toContain("<span>Load demo data</span>");
+  });
+
+  test("drawer Settings row marks the current page only on Settings (#1643)", () => {
+    const { layout } = createLayoutViews(noRunning);
+    const onSettings = layout("T", "body", "settings");
+    const drawerOn = onSettings.slice(onSettings.indexOf('id="nav-drawer-scrim"'), onSettings.indexOf("</nav>", onSettings.indexOf('id="nav-drawer-scrim"')));
+    expect(drawerOn).toContain('<a class="nav-drawer-row is-active" href="/settings" aria-current="page">');
+    expect(drawerOn).not.toContain('<button class="nav-drawer-row is-active"');
+    const noActive = layout("T", "body");
+    const drawerNone = noActive.slice(noActive.indexOf('id="nav-drawer-scrim"'), noActive.indexOf("</nav>", noActive.indexOf('id="nav-drawer-scrim"')));
+    expect(drawerNone).not.toContain("is-active");
+    const elsewhere = layout("T", "body", "timer");
+    const drawerOff = elsewhere.slice(elsewhere.indexOf('id="nav-drawer-scrim"'), elsewhere.indexOf("</nav>", elsewhere.indexOf('id="nav-drawer-scrim"')));
+    expect(drawerOff).toContain('<a class="nav-drawer-row" href="/settings">');
+    expect(drawerOff).not.toContain('aria-current="page"');
   });
 
   test("drawer logout is a POST form, like the app bar's", () => {

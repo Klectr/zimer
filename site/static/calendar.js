@@ -165,8 +165,17 @@
       var old = curWeek(), early = old && old.classList.contains("open-early"), late = old && old.classList.contains("open-late");
       wkHost.innerHTML = h;
       var w = curWeek();
-      if (w) { w.classList.toggle("open-early", !!early); w.classList.toggle("open-late", !!late); }
+      if (w) { w.classList.toggle("open-early", !!early); w.classList.toggle("open-late", !!late); syncNightBtns(w); }
       syncWeek(); fitWeek(); markShort(wkHost); placeNow();
+    });
+  }
+  /* #1624: every toggle for a band (axis + one per day column) reports the
+     band's open state; keep them all in step with the .wk classes. */
+  function syncNightBtns(w) {
+    if (!w) return;
+    ["early", "late"].forEach(function (h) {
+      var open = w.classList.contains("open-" + h);
+      w.querySelectorAll('[data-week-night="' + h + '"]').forEach(function (b) { b.setAttribute("aria-expanded", String(open)); });
     });
   }
   function syncWeek() {
@@ -205,7 +214,7 @@
     root.querySelectorAll("[data-cal-view] [data-segment]").forEach(function (a) {
       var on = a.dataset.segment === m;
       a.classList.toggle("is-selected", on);
-      if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      if (on) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
     });
     root.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.dataset.panel !== m; });
     var today = root.querySelector('[data-cal-nav="today"]'); if (today) today.setAttribute("href", m === "week" ? "/calendar?view=week" : "/calendar");
@@ -224,6 +233,14 @@
   var statsBtn = document.getElementById("cal-stats-btn"), statsPop = document.getElementById("cal-stats-pop");
   var keyBtn = document.getElementById("cal-key-btn"), keyPop = document.getElementById("cal-key-pop");
   function setPop(pop, btn, open) { if (!pop) return; pop.hidden = !open; btn.setAttribute("aria-expanded", String(open)); }
+  /* #1620: on Escape, focus inside a popover returns to that popover's
+     button — hiding the popover would otherwise drop it to <body>. */
+  function popReturnTarget(active, sPop, kPop, sBtn, kBtn) {
+    if (!active) return null;
+    if (sPop && sPop.contains(active)) return sBtn;
+    if (kPop && kPop.contains(active)) return kBtn;
+    return null;
+  }
   /* the header button mirrors the stats of what's in view */
   function showStats(tpl) {
     if (!tpl) return;
@@ -238,7 +255,9 @@
   /* ---------- clicks ---------- */
   document.addEventListener("click", function (e) {
     var t = e.target;
-    if (!t.closest(".cal-pop-anchor")) { setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false); }
+    /* #1630: pointer side of the #1628 guard — a click on another modal's
+       scrim must not close the stats/Key popovers behind that modal. */
+    if (!blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim")) && !t.closest(".cal-pop-anchor")) { setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false); }
     var seg = t.closest("[data-cal-view] [data-segment]");
     if (seg) { e.preventDefault(); if (seg.dataset.segment !== mode) setMode(seg.dataset.segment); return; }
     var nav = t.closest("[data-cal-nav]");
@@ -254,7 +273,7 @@
     var od = t.closest("[data-open-day]");
     if (od) { setMode("day", od.dataset.openDay); return; }
     var wn = t.closest("[data-week-night]");
-    if (wn) { var w = wn.closest(".wk"); w.classList.toggle("open-" + wn.dataset.weekNight); fitWeek(); setTimeout(function () { markShort(w); }, 300); return; }
+    if (wn) { var w = wn.closest(".wk"); w.classList.toggle("open-" + wn.dataset.weekNight); syncNightBtns(w); fitWeek(); setTimeout(function () { markShort(w); }, 300); return; }
     var nt = t.closest(".tl-night-toggle");
     if (nt) { slideNight(nt.parentNode, true); return; }
     var nf = t.closest(".tl-night-fold");
@@ -516,14 +535,33 @@
   function clearDraft() { root.querySelectorAll('[data-eid="draft"]').forEach(function (p) { p.remove(); }); }
 
   /* ---------- keyboard ---------- */
+  /* #1628: another modal above the calendar (the nav drawer, the
+     tkConfirm dialog, the entry/client dialogs) owns the keyboard —
+     the calendar's keys must not step the view, move cards, or close
+     popovers behind it. The scrims are .cal-scrim / .nav-drawer-scrim
+     elements; the calendar's own dialog is the one exception, and the
+     confirm scrim carries no hidden attribute while it is open. */
+  function blockedByOtherModal(own, scrims) {
+    for (var i = 0; i < scrims.length; i++) {
+      var s = scrims[i];
+      if (s && s !== own && !s.hidden) return true;
+    }
+    return false;
+  }
   var kbTimer = null;
   document.addEventListener("keydown", function (e) {
+    if (blockedByOtherModal(scrim, document.querySelectorAll(".cal-scrim, .nav-drawer-scrim"))) return;
     if (!scrim.hidden) {
       if (e.key === "Escape") close();
       else if (e.key === "Tab" && window.tkTrapTab) window.tkTrapTab(scrim, e);
       return;
     }
-    if (e.key === "Escape") { setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false); return; }
+    if (e.key === "Escape") {
+      var backBtn = popReturnTarget(document.activeElement, statsPop, keyPop, statsBtn, keyBtn);
+      setPop(statsPop, statsBtn, false); setPop(keyPop, keyBtn, false);
+      if (backBtn) backBtn.focus();
+      return;
+    }
     if (e.target.closest && e.target.closest("input, textarea, select")) return;
     var card = e.target.closest && e.target.closest(".ui-entry-card[data-eid]");
     /* #530: cards are role="button": Enter/Space opens the editor */

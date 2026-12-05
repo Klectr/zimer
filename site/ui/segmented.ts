@@ -25,7 +25,7 @@ export function segmented(o: SegmentedOptions): string {
   const selected = o.selected ?? o.items[0]?.id;
   const items = o.items.map((it) => {
     const on = it.id === selected;
-    return `<a class="ui-segmented-item${on ? " is-selected" : ""}" href="${esc(it.href)}" data-segment="${esc(it.id)}"${on ? ` aria-current="page"` : ""}${it.attrs ? ` ${it.attrs}` : ""}>${esc(it.label)}</a>`;
+    return `<a class="ui-segmented-item${on ? " is-selected" : ""}" href="${esc(it.href)}" data-segment="${esc(it.id)}"${on ? ` aria-current="true"` : ""}${it.attrs ? ` ${it.attrs}` : ""}>${esc(it.label)}</a>`;
   }).join("");
   return `<div class="ui-segmented" role="group" aria-label="${esc(o.label)}"${o.attrs ? ` ${o.attrs}` : ""}>${items}</div>`;
 }

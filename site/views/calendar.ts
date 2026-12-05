@@ -369,8 +369,8 @@ export function createCalendarViews(deps: CalendarViewDeps) {
     const axisBand = (h: "early" | "late") => {
       const base = h === "early" ? 0 : SUNDOWN, span = h === "early" ? EARLY : LATE;
       return `<div class="wk-band" data-half="${h}">` +
-        `<button type="button" class="wk-fold" data-week-night="${h}" data-tip="Open night · ${bandRange(h)}" aria-label="Open night, ${bandRange(h)}">${icon("moon")}</button>` +
-        `<button type="button" class="wk-axis-fold" data-week-night="${h}" data-tip="Fold night" aria-label="Fold night, ${bandRange(h)}">${hours(base, span, 60, "down")}</button></div>`;
+        `<button type="button" class="wk-fold" data-week-night="${h}" aria-expanded="false" data-tip="Open night · ${bandRange(h)}" aria-label="Open night, ${bandRange(h)}">${icon("moon")}</button>` +
+        `<button type="button" class="wk-axis-fold" data-week-night="${h}" aria-expanded="false" data-tip="Fold night" aria-label="Fold night, ${bandRange(h)}">${hours(base, span, 60, "down")}</button></div>`;
     };
     const cols = Array.from({ length: 7 }, (_, i) => {
       const day = addDays(sun, i), d0 = dayIndex(day) * 1440;
@@ -381,7 +381,7 @@ export function createCalendarViews(deps: CalendarViewDeps) {
         const inBand = spans.filter((s) => s.b > t0 && s.a < t0 + span);
         const dots = inBand.map((s) => `<i class="tl-dot" style="--entry:${esc(schemeColor(s.e.client_color) ?? "var(--color-text-tertiary)")}"></i>`).join("");
         return `<div class="wk-band" data-half="${h}">` +
-          `<button type="button" class="wk-fold" data-week-night="${h}" data-tip="Night · ${bandRange(h)}" aria-label="Open night, ${bandRange(h)}${inBand.length ? `, ${inBand.length} logged` : ""}">${dots}</button>` +
+          `<button type="button" class="wk-fold" data-week-night="${h}" aria-expanded="false" data-tip="Night · ${bandRange(h)}" aria-label="Open night, ${bandRange(h)}${inBand.length ? `, ${inBand.length} logged` : ""}">${dots}</button>` +
           lane(spans, t0, span, "down") + `</div>`;
       };
       return `<div class="wk-col${day === today ? " is-today" : ""}" data-date="${day}">` +
@@ -451,7 +451,7 @@ export function createCalendarViews(deps: CalendarViewDeps) {
       </div>
       ${workspaceEmpty(db) ? calFirstRun() : ""}
       <section class="cal-panel" data-panel="day"${view === "day" ? "" : " hidden"}>
-        <div class="tl" tabindex="0" aria-label="Timeline of days"><div class="tl-track"></div></div>
+        <div class="tl" tabindex="0" role="group" aria-label="Timeline of days"><div class="tl-track"></div></div>
       </section>
       <section class="cal-panel" data-panel="week"${view === "week" ? "" : " hidden"}><div class="wk-host"></div></section>
     </div>

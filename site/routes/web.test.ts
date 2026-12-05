@@ -41,7 +41,7 @@ function setup() {
     calDays: (from?: string) => (/^\d{4}-\d{2}-\d{2}$/.test(from ?? "") ? "" : null), calWeek: noop,
     calendarPage: (q: any) => { calendarCalls.push(q); return ""; }, editPage: () => null,
     managePage: views.managePage, clientSelection: views.clientSelection,
-    clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, manageListsOob: views.manageListsOob,
+    clientDialogBody: views.clientDialogBody, clientDialogProjects: views.clientDialogProjects, clientDialogCharges: views.clientDialogCharges, manageListsOob: views.manageListsOob,
     bizProfileSection: noop, dailyTargetSection: views.dailyTargetSection, dailyTargetControl: views.dailyTargetControl, preferencesSection: views.preferencesSection, clientSettingsForm: views.clientSettingsForm, themeSectionHtml: views.themeSectionHtml, themeDotsHtml: views.themeDotsHtml, appearanceControlHtml: views.appearanceControlHtml, settingsPage: noop,
     invoicesPage: noop, invoiceNewPage: noop,
     defaultNewInvParams: () => ({}), invoiceStep2: noop,
@@ -50,7 +50,7 @@ function setup() {
     nextInvoiceNumber: () => "INV-0001",
     stripeLinkFor: async () => ({}),
     unbilledEntries: (...args: any[]) => { unbilledCalls.push(args); return []; }, groupToLineItems: () => [],
-    clientRestFrom: () => null, ensurePublicToken: () => "",
+    clientRestFrom: () => null, clientCharges: () => [], ensurePublicToken: () => "",
     getPublicToken: () => null, mintPublicToken: () => "",
     invoicePdfInput: () => ({} as any),
     freezeInvoiceSnapshots: () => {},
@@ -889,6 +889,91 @@ describe("invoice line-date and preview-date validation (#1488)", () => {
   });
 });
 
+/** #1209: recurring client charges (client dialog) and fixed lines on
+ *  POST /invoices. */
+function postForm(handleWeb: any, path: string, fields: Record<string, string>, htmx = false) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  const req = new Request("http://x" + path, { method: "POST", body: form, headers: htmx ? { "HX-Request": "true" } : {} });
+  return handleWeb(req, new URL(req.url), path, "POST");
+}
+
+describe("client charges (#1209)", () => {
+  test("adding a charge stores it and re-renders the Charges block with its count", async () => {
+    const { db, client, handleWeb } = setup();
+    const res = await postForm(handleWeb, `/clients/${client.id}/charges`, { description: " Claude stipend ", amount: "100" }, true);
+    expect(res!.status).toBe(200);
+    const body = await res!.text();
+    expect(body).toContain('id="client-dialog-charges"');
+    expect(body).toContain("Claude stipend");
+    expect(body).toContain("$100.00 · every Zinvoice");
+    expect(db.query("SELECT client_id, description, amount FROM client_charges").all()).toEqual([{ client_id: client.id, description: "Claude stipend", amount: 100 }]);
+  });
+
+  test("a blank description or a zero/negative/garbage amount is a 422 with the error inline, nothing stored", async () => {
+    const { db, client, handleWeb } = setup();
+    for (const f of [{ description: "", amount: "100" }, { description: "X", amount: "0" }, { description: "X", amount: "-5" }, { description: "X", amount: "abc" }]) {
+      const res = await postForm(handleWeb, `/clients/${client.id}/charges`, f, true);
+      expect(res!.status).toBe(422);
+      expect(await res!.text()).toContain('role="alert"');
+    }
+    expect(db.query("SELECT COUNT(*) AS n FROM client_charges").get()).toEqual({ n: 0 });
+  });
+
+  test("an unknown client is a 404", async () => {
+    const { handleWeb } = setup();
+    expect((await postForm(handleWeb, "/clients/999/charges", { description: "X", amount: "1" }, true))!.status).toBe(404);
+  });
+
+  test("removing a charge deletes it; deleting the client removes its charges", async () => {
+    const { db, client, handleWeb } = setup();
+    await postForm(handleWeb, `/clients/${client.id}/charges`, { description: "A", amount: "10" }, true);
+    await postForm(handleWeb, `/clients/${client.id}/charges`, { description: "B", amount: "20" }, true);
+    const a = db.query("SELECT id FROM client_charges WHERE description = 'A'").get() as any;
+    const res = await postForm(handleWeb, `/client-charges/${a.id}/delete`, {}, true);
+    expect(res!.status).toBe(200);
+    expect(db.query("SELECT description FROM client_charges").all()).toEqual([{ description: "B" }]);
+    await postForm(handleWeb, `/clients/${client.id}/delete`, {}, true);
+    expect(db.query("SELECT COUNT(*) AS n FROM client_charges").get()).toEqual({ n: 0 });
+  });
+
+  test("POST /invoices stores a fixed row as kind fixed with hours/rate 0; a zero amount drops it", async () => {
+    const { db, handleWeb } = setup();
+    const res = await postInvoice(handleWeb, {
+      ...baseInvoiceFields, groups: "3",
+      g0_desc: "Logo design", g0_hours: "1", g0_rate: "250", g0_ids: "", g0_date_from: "", g0_date_to: "",
+      g1_kind: "fixed", g1_desc: "Claude stipend", g1_amount: "100",
+      g2_kind: "fixed", g2_desc: "Nothing", g2_amount: "0",
+    });
+    expect(res!.status).toBe(302);
+    expect(db.query("SELECT description, hours, rate, amount, kind FROM invoice_items ORDER BY id").all()).toEqual([
+      { description: "Logo design", hours: 1, rate: 250, amount: 250, kind: "hourly" },
+      { description: "Claude stipend", hours: 0, rate: 0, amount: 100, kind: "fixed" },
+    ]);
+  });
+
+  test("POST /invoices rejects a negative or garbage fixed amount", async () => {
+    const { db, handleWeb } = setup();
+    for (const amt of ["-1", "abc"]) {
+      const res = await postInvoice(handleWeb, { ...baseInvoiceFields, groups: "1", g0_kind: "fixed", g0_desc: "X", g0_amount: amt });
+      expect(res!.status).toBe(400);
+    }
+    expect(db.query("SELECT COUNT(*) AS n FROM invoices").get()).toEqual({ n: 0 });
+  });
+
+  test("the wizard preview pre-fills the client's charges as recurring fixed rows, even with no time", async () => {
+    const { db, handleWeb } = setupSend();
+    db.query("INSERT INTO client_charges (client_id, description, amount) VALUES (1, 'Claude stipend', 100)").run();
+    const res = await postPreview(handleWeb, { ...basePreviewFields });
+    expect(res!.status).toBe(200);
+    const body = await res!.text();
+    expect(body).toContain('<tr data-kind="fixed" data-client-charge>');
+    expect(body).toContain('name="g0_kind" value="fixed"');
+    expect(body).toContain('name="g0_amount" value="100.00"');
+    expect(body).toContain("Claude stipend");
+  });
+});
+
 /** #1444: preview validates rate/tax like the create route, and non-finite
  *  hours drop the row instead of orphaning the invoice header. */
 function postPreview(handleWeb: any, fields: Record<string, string>) {
@@ -1138,7 +1223,7 @@ function setupSend() {
     nextInvoiceNumber: domain.nextInvoiceNumber,
     stripeLinkFor: async () => ({}),
     unbilledEntries: domain.unbilledEntries, groupToLineItems: domain.groupToLineItems,
-    clientRestFrom: domain.clientRestFrom, ensurePublicToken: domain.ensurePublicToken,
+    clientRestFrom: domain.clientRestFrom, clientCharges: domain.clientCharges, ensurePublicToken: domain.ensurePublicToken,
     getPublicToken: domain.getPublicToken, mintPublicToken: domain.mintPublicToken,
     invoicePdfInput: () => ({} as any),
     freezeInvoiceSnapshots,
@@ -1367,7 +1452,7 @@ describe("/manage stacked page (#1203)", () => {
       nextInvoiceNumber: () => "INV-0001",
       stripeLinkFor: async () => ({}),
       unbilledEntries: () => [], groupToLineItems: () => [],
-      clientRestFrom: () => null, ensurePublicToken: () => "",
+      clientRestFrom: () => null, clientCharges: () => [], ensurePublicToken: () => "",
       getPublicToken: () => null, mintPublicToken: () => "",
       invoicePdfInput: () => ({} as any),
       freezeInvoiceSnapshots: () => {},
