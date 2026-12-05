@@ -295,11 +295,12 @@ describe("popReturnTarget (calendar.js, #1620)", async () => {
  *  button's name is its visible text) stay untouched. */
 describe("setPop stats label (calendar.js, #1669)", async () => {
   const src = await Bun.file("site/static/calendar.js").text();
-  const body = src.slice(src.indexOf("function setPop("), src.indexOf("/* #1620:"));
-  const setPop = new Function("statsBtn", "keyBtn", `${body}; return setPop;`)(
-    { id: "cal-stats-btn" },
-    { id: "cal-key-btn" },
-  ) as (pop: unknown, btn: unknown, open: boolean) => void;
+  const start = src.indexOf("function setPop("), end = src.indexOf("/* #1620:");
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  const body = src.slice(start, end);
+  const setPop = new Function(`${body}; return setPop;`)() as
+    (pop: unknown, btn: unknown, open: boolean) => void;
   const fakeBtn = (label: string | null) => {
     const attrs = new Map<string, string>();
     if (label !== null) attrs.set("aria-label", label);
@@ -329,6 +330,24 @@ describe("setPop stats label (calendar.js, #1669)", async () => {
     setPop(pop, btn, true);
     expect(btn.getAttribute("aria-label")).toBeNull();
     expect(btn.getAttribute("aria-expanded")).toBe("true");
+  });
+  test("repeated calls in the same state never strand the label", () => {
+    const btn = fakeBtn("Show stats"), pop = fakePop();
+    setPop(pop, btn, false);
+    setPop(pop, btn, false);
+    expect(btn.getAttribute("aria-label")).toBe("Show stats");
+    setPop(pop, btn, true);
+    setPop(pop, btn, true);
+    expect(btn.getAttribute("aria-label")).toBe("Hide stats");
+    setPop(pop, btn, false);
+    expect(btn.getAttribute("aria-label")).toBe("Show stats");
+  });
+  test("the real stats button renders with the Show stats label setPop flips", () => {
+    const { views } = setup();
+    const html = views.calendarPage();
+    const tag = html.match(/<button[^>]*id="cal-stats-btn"[^>]*>/)![0];
+    expect(tag).toContain('aria-label="Show stats"');
+    expect(tag).toContain('aria-expanded="false"');
   });
 });
 
