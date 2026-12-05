@@ -445,8 +445,8 @@ export function createCalendarViews(deps: CalendarViewDeps) {
           </div>
           ${views}
           <a class="ui-btn ui-btn-ghost" href="${view === "week" ? "/calendar?view=week" : "/calendar"}" data-cal-nav="today">Today</a>
-          ${iconButton({ icon: "chevron_left", label: "Previous", attrs: `data-cal-nav="prev"` })}
-          ${iconButton({ icon: "chevron_right", label: "Next", className: "tip-right", attrs: `data-cal-nav="next"` })}
+          ${iconButton({ icon: "chevron_left", label: `Previous ${view === "week" ? "week" : "day"}`, attrs: `data-cal-nav="prev"` })}
+          ${iconButton({ icon: "chevron_right", label: `Next ${view === "week" ? "week" : "day"}`, className: "tip-right", attrs: `data-cal-nav="next"` })}
         </div>
       </div>
       ${workspaceEmpty(db) ? calFirstRun() : ""}

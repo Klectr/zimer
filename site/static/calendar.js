@@ -217,6 +217,16 @@
   var VIEW_KEY = "zimer.calendar.view";
   function rememberView(m) { try { localStorage.setItem(VIEW_KEY, m); } catch (e) {} }
   function rememberedView() { try { return localStorage.getItem(VIEW_KEY); } catch (e) { return null; } }
+  /* #1673: prev/next step a day in Day view and a week in Week view, so
+     their names (aria-label and tooltip alike) name the unit they step. */
+  function navName(k, m) { return (k === "prev" ? "Previous " : "Next ") + (m === "week" ? "week" : "day"); }
+  function syncNavNames(m) {
+    root.querySelectorAll('[data-cal-nav="prev"], [data-cal-nav="next"]').forEach(function (b) {
+      var name = navName(b.dataset.calNav, m);
+      b.setAttribute("aria-label", name);
+      b.setAttribute("data-tip", name);
+    });
+  }
   function setMode(m, date) {
     /* read the day in view before the panels swap (a hidden strip has no layout) */
     var seen = mode === "day" && first && inView() ? inView().dataset.date : null;
@@ -230,6 +240,7 @@
     });
     root.querySelectorAll("[data-panel]").forEach(function (p) { p.hidden = p.dataset.panel !== m; });
     var today = root.querySelector('[data-cal-nav="today"]'); if (today) today.setAttribute("href", m === "week" ? "/calendar?view=week" : "/calendar");
+    syncNavNames(m);
     setPop(statsPop, statsBtn, false);
     if (m === "day") {
       var go = date || (weekSun && !first ? weekSun : null) || todayYmd();

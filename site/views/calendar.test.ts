@@ -211,6 +211,20 @@ describe("calendar page", () => {
     expect(html).toContain('id="cal-scrim"');
   });
 
+  test("prev/next name the unit they step: day in Day view, week in Week view (#1673)", () => {
+    const { views } = setup();
+    const day = views.calendarPage();
+    expect(day).toContain('aria-label="Previous day"');
+    expect(day).toContain('aria-label="Next day"');
+    expect(day).toContain('data-tip="Previous day"');
+    expect(day).toContain('data-tip="Next day"');
+    const week = views.calendarPage({ view: "week" });
+    expect(week).toContain('aria-label="Previous week"');
+    expect(week).toContain('aria-label="Next week"');
+    expect(week).toContain('data-tip="Previous week"');
+    expect(week).toContain('data-tip="Next week"');
+  });
+
   test("the focusable Day timeline carries a group role, so its label is announced (#1639)", () => {
     const { views } = setup();
     const html = views.calendarPage();
@@ -360,6 +374,56 @@ describe("setPop stats label (calendar.js, #1669)", async () => {
     const tag = html.match(/<button[^>]*id="cal-stats-btn"[^>]*>/)![0];
     expect(tag).toContain('aria-label="Show stats"');
     expect(tag).toContain('aria-expanded="false"');
+  });
+});
+
+/** #1673: prev/next step one day in Day view and one week in Week view, and
+ *  the view switches in-page — navName names the unit for the current view
+ *  and setMode re-syncs the buttons' names (and tooltips) on every switch,
+ *  like it already re-points the Today link. */
+describe("navName (calendar.js, #1673)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  const start = src.indexOf("function navName("), end = src.indexOf("function setMode(");
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  const body = src.slice(start, end);
+  const navName = new Function(`${body}; return navName;`)() as
+    (k: string, m: string) => string;
+  test("day view names name the day", () => {
+    expect(navName("prev", "day")).toBe("Previous day");
+    expect(navName("next", "day")).toBe("Next day");
+  });
+  test("week view names name the week", () => {
+    expect(navName("prev", "week")).toBe("Previous week");
+    expect(navName("next", "week")).toBe("Next week");
+  });
+  const fakeNavBtn = (k: string) => {
+    const attrs = new Map<string, string>();
+    return {
+      dataset: { calNav: k },
+      setAttribute: (key: string, v: string) => attrs.set(key, v),
+      getAttribute: (key: string) => attrs.get(key) ?? null,
+    };
+  };
+  test("syncNavNames rewrites both buttons' aria-label and data-tip for the view", () => {
+    const prev = fakeNavBtn("prev"), next = fakeNavBtn("next");
+    const fakeRoot = { querySelectorAll: () => [prev, next] };
+    const syncNavNames = new Function("root", `${body}; return syncNavNames;`)(fakeRoot) as
+      (m: string) => void;
+    syncNavNames("week");
+    expect(prev.getAttribute("aria-label")).toBe("Previous week");
+    expect(prev.getAttribute("data-tip")).toBe("Previous week");
+    expect(next.getAttribute("aria-label")).toBe("Next week");
+    expect(next.getAttribute("data-tip")).toBe("Next week");
+    syncNavNames("day");
+    expect(prev.getAttribute("aria-label")).toBe("Previous day");
+    expect(prev.getAttribute("data-tip")).toBe("Previous day");
+    expect(next.getAttribute("aria-label")).toBe("Next day");
+    expect(next.getAttribute("data-tip")).toBe("Next day");
+  });
+  test("setMode re-syncs the nav names on a view switch", () => {
+    const setModeSrc = src.slice(src.indexOf("function setMode("), src.indexOf("var statsBtn"));
+    expect(setModeSrc).toContain("syncNavNames(m);");
   });
 });
 
