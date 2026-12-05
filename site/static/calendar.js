@@ -136,6 +136,7 @@
   /* a night slides between its folded band and full width */
   function slideNight(n, open) {
     var tog = n.querySelector(".tl-night-toggle");
+    var fold = n.querySelector(".tl-night-fold");
     var from = n.getBoundingClientRect().width;
     if (n._anim) { n._anim.cancel(); n._anim = null; }
     if (n._timer) { clearTimeout(n._timer); n._timer = null; }
@@ -143,10 +144,10 @@
       if (n._timer) { clearTimeout(n._timer); n._timer = null; }
       if (n._anim) { var a = n._anim; n._anim = null; a.cancel(); }
       n.classList.remove("is-closing");
-      if (!open) { n.classList.remove("is-open"); tog.setAttribute("aria-expanded", "false"); }
+      if (!open) { n.classList.remove("is-open"); tog.setAttribute("aria-expanded", "false"); fold.setAttribute("aria-expanded", "false"); }
       markShort(n);
     };
-    if (open) { n.classList.add("is-open"); tog.setAttribute("aria-expanded", "true"); }
+    if (open) { n.classList.add("is-open"); tog.setAttribute("aria-expanded", "true"); fold.setAttribute("aria-expanded", "true"); }
     else n.classList.add("is-closing");
     var to = open ? n.querySelector(".tl-night-body").getBoundingClientRect().width : (tog.getBoundingClientRect().width || 36);
     if (still.matches || !n.animate) return finish();
