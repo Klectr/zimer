@@ -107,11 +107,15 @@ export function todayEntriesCard(o: { bodyHtml?: string; listAttrs?: string }): 
 }
 
 /** #473: one-tap restart of a finished entry. Hidden inputs survive quotes
- *  and apostrophes where hx-vals JSON would not. */
+ *  and apostrophes where hx-vals JSON would not. #1681: the button names the
+ *  entry it restarts (its description) when it has one — every row's button
+ *  otherwise reads identically to a screen reader. The visible tooltip
+ *  stays "Repeat" (the #1677 pattern: tip generic, label specific). */
 export function repeatEntryForm(o: { description: string; projectId?: number | string | null }): string {
+  const label = o.description ? `Repeat entry, ${o.description}` : "Repeat entry";
   return `<form class="ui-repeat-form" hx-post="/timer/start" hx-target="#timer-card" hx-swap="outerHTML swap:200ms">
           <input type="hidden" name="description" value="${esc(o.description)}">
           <input type="hidden" name="project_id" value="${esc(o.projectId == null ? "" : String(o.projectId))}">
-          ${iconButton({ icon: "repeat", label: "Repeat entry", tip: "Repeat", type: "submit" })}
+          ${iconButton({ icon: "repeat", label, tip: "Repeat", type: "submit" })}
         </form>`;
 }
