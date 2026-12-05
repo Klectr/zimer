@@ -144,7 +144,7 @@ describe("running entry row delete guard (#462)", () => {
   test("Edit opens the dialog instead of navigating (#903)", () => {
     const html = row(stoppedEntry);
     expect(html).toContain('<button type="button" class="ui-icon-btn" data-edit-entry="1"');
-    expect(html).toContain('aria-label="Edit entry" data-tip="Edit"');
+    expect(html).toContain('aria-label="Edit entry, deep work" data-tip="Edit"');
     expect(html).not.toContain("/entries/1/edit");
   });
 });
@@ -318,6 +318,56 @@ describe("timer card annotation hygiene (#477)", () => {
   });
   test("idle card emits no JS-style comment text", () => {
     expect(noScripts(partial(false))).not.toContain("/*");
+  });
+});
+
+describe("entry row edit/delete names (#1683)", () => {
+  const finished = {
+    id: 2, start_time: "2026-09-23T10:00:00.000Z", end_time: "2026-09-23T11:30:00.000Z",
+    description: "deep work", project_id: null, project_name: null,
+    client_name: null, client_color: null, invoice_id: null, invoice_status: null,
+  };
+  function row(entry: typeof finished) {
+    return createTimerViews({ ...baseDeps, qRunning: stubQuery() } as any).entryRow(entry as any);
+  }
+  test("edit and delete buttons name the entry they act on", () => {
+    const html = row(finished);
+    expect(html).toContain('aria-label="Edit entry, deep work"');
+    expect(html).toContain('aria-label="Delete entry, deep work"');
+  });
+  test("each row's buttons name that row's entry", () => {
+    const a = row(finished);
+    const b = row({ ...finished, description: "client call" });
+    expect(a).toContain('aria-label="Edit entry, deep work"');
+    expect(b).toContain('aria-label="Edit entry, client call"');
+    expect(a).toContain('aria-label="Delete entry, deep work"');
+    expect(b).toContain('aria-label="Delete entry, client call"');
+  });
+  test("plain names when the entry has no description", () => {
+    const html = row({ ...finished, description: "" });
+    expect(html).toContain('aria-label="Edit entry" data-tip="Edit"');
+    expect(html).toContain('aria-label="Delete entry" data-tip="Delete entry"');
+    expect(html).not.toContain('aria-label="Edit entry,');
+    expect(html).not.toContain('aria-label="Delete entry,');
+  });
+  test("plain names for a whitespace-only description", () => {
+    const html = row({ ...finished, description: "   " });
+    expect(html).toContain('aria-label="Edit entry" data-tip="Edit"');
+    expect(html).toContain('aria-label="Delete entry" data-tip="Delete entry"');
+    expect(html).not.toContain('aria-label="Edit entry,');
+    expect(html).not.toContain('aria-label="Delete entry,');
+  });
+  test("labels escape a hostile description", () => {
+    const html = row({ ...finished, description: `Bob's "big" call` });
+    expect(html).toContain('aria-label="Edit entry, Bob&#39;s &quot;big&quot; call"');
+    expect(html).toContain('aria-label="Delete entry, Bob&#39;s &quot;big&quot; call"');
+  });
+  test("visible tooltips and the delete confirm stay generic", () => {
+    const html = row(finished);
+    expect(html).toContain('data-tip="Edit"');
+    expect(html).toContain('data-tip="Delete entry"');
+    expect(html).toContain('data-confirm="Delete this entry? This cannot be undone."');
+    expect(html).toContain('data-confirm-label="Delete entry"');
   });
 });
 
