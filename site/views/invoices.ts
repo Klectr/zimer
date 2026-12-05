@@ -2,7 +2,16 @@
  *  template picker + invoice sheet, detail body fragment, and detail page.
  *  invoiceSheet is also returned so the public-views factory can reuse it. */
 
-import { entryDay } from "../lib/wall.ts";
+import { entryDay, zoneDay } from "../lib/wall.ts";
+
+/** #1662: the calendar day of a stored UTC instant in the viewer's zone.
+    No zone, a date-only value, or an unparseable one: its UTC day, as before. */
+export function instantDay(stamp: string | null | undefined, tz: string | null): string {
+  const s = String(stamp || "");
+  if (!tz || s.length <= 10) return s.slice(0, 10);
+  const at = new Date(s);
+  return Number.isNaN(at.getTime()) ? s.slice(0, 10) : (zoneDay(tz, at) ?? s.slice(0, 10));
+}
 import { INVOICE_ZONE } from "../lib/domain.ts";
 import type { Database, Statement } from "bun:sqlite";
 import { addDays, daysBetween, durationSeconds, esc, fmtDur, isFixedItem, money, round2, shortDateRange, shortDateRangeYear, shortYmd, clientTermsDescription, termsDays, termsKey, todayStr, utcWeekday, validYmd } from "../lib/format.ts";
@@ -217,11 +226,11 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
   /* The list follows the suite mock: header, stat cards, filter chips +
      search, and a table card. A selected zinvoice renders as its own
      detail view (invoiceDetailBody) instead of a side pane. */
-  function invoicesPage(selected: (Invoice & { items: InvoiceItem[] }) | null, origin: string, filters: { status?: string; q?: string } = {}): string {
+  function invoicesPage(selected: (Invoice & { items: InvoiceItem[] }) | null, origin: string, filters: { status?: string; q?: string } = {}, tz: string | null = null): string {
     const rows = qInvoices.all() as any[];
     if (selected) {
       return layout(`Zinvoice ${selected.number}`,
-        `<div data-enter="3">${invoiceDetailBody(selected, origin)}</div>`, "invoices");
+        `<div data-enter="3">${invoiceDetailBody(selected, origin, tz)}</div>`, "invoices");
     }
     const head = appHeader({
       title: "Zinvoices",
@@ -618,7 +627,7 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
      App surface only (never on the public invoice page or print). Upload is
      optional; a nudge encourages attaching proof when a paid invoice has
      none. */
-  function proofSection(inv: Invoice): string {
+  function proofSection(inv: Invoice, tz: string | null = null): string {
     if (inv.status !== "sent" && inv.status !== "paid") return "";
     const proofs = listProofs(db, inv.id);
     const fmtSize = (n: number) => n < 1024 ? `${n} B` : `${(n / 1024).toFixed(0)} KB`;
@@ -629,7 +638,7 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
       proofs: proofs.map(p => ({
         filename: p.filename,
         href: `/invoices/${inv.id}/payment-proof/${p.id}`,
-        meta: `${fmtSize(p.size)} · ${shortYmd(p.created_at.slice(0, 10))}`,
+        meta: `${fmtSize(p.size)} · ${shortYmd(instantDay(p.created_at, tz))}`,
         deleteHtml: `<form method="post" action="/invoices/${inv.id}/payment-proof/${p.id}/delete" class="inline">
             ${iconButton({ icon: "delete", label: "Delete proof", danger: true, type: "submit", attrs: `data-confirm="Delete this proof of payment?" data-confirm-label="Delete proof"` })}
           </form>`,
@@ -641,7 +650,8 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
      #invoice-detail in place instead of reloading the page. The layout
      follows the suite mock: title head, a lines-table card on the left,
      and a status card + public link card rail on the right. */
-  function invoiceDetailBody(inv: Invoice & { items: InvoiceItem[] }, origin: string): string {
+  /** #1662: tz is the viewer's zone (tk_tz cookie); dates of stored instants read in it. */
+  function invoiceDetailBody(inv: Invoice & { items: InvoiceItem[] }, origin: string, tz: string | null = null): string {
     const hxDetail = `hx-target="#invoice-detail" hx-swap="outerHTML"`;
     const next = inv.status === "draft" ? "sent" : inv.status === "sent" ? "paid" : null;
     const nextLabel = next === "sent" ? "Mark sent" : next === "paid" ? "Mark paid" : "";
@@ -696,7 +706,7 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
     /* The timeline carries only events the data records: creation
        (created_at), the send (sent_at, recorded from now on) and payment
        (paid_at). There is no viewed-at column, so it never invents one. */
-    const createdYmd = String(inv.created_at || "").slice(0, 10);
+    const createdYmd = instantDay(inv.created_at, tz); /* #1662: the viewer's day */
     const statusChipHtml = invBadge(inv);
     const stripeChip = inv.paid_via_stripe ? stripePaidChip() : "";
     const progress = inv.status === "draft" ? 0 : inv.status === "sent" ? 50 : 100;
@@ -764,7 +774,7 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
           ${linesCard}
           ${bd.length ? breakdownChart(bd, trackedHours) : ""}
           ${internalBlock}
-          ${proofSection(inv)}
+          ${proofSection(inv, tz)}
         </div>
         <div class="inv-detail-rail">
           ${statusCard}
