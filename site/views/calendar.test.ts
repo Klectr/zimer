@@ -216,9 +216,13 @@ describe("calendar page", () => {
     const day = views.calendarPage();
     expect(day).toContain('aria-label="Previous day"');
     expect(day).toContain('aria-label="Next day"');
+    expect(day).toContain('data-tip="Previous day"');
+    expect(day).toContain('data-tip="Next day"');
     const week = views.calendarPage({ view: "week" });
     expect(week).toContain('aria-label="Previous week"');
     expect(week).toContain('aria-label="Next week"');
+    expect(week).toContain('data-tip="Previous week"');
+    expect(week).toContain('data-tip="Next week"');
   });
 
   test("the focusable Day timeline carries a group role, so its label is announced (#1639)", () => {
@@ -392,6 +396,30 @@ describe("navName (calendar.js, #1673)", async () => {
   test("week view names name the week", () => {
     expect(navName("prev", "week")).toBe("Previous week");
     expect(navName("next", "week")).toBe("Next week");
+  });
+  const fakeNavBtn = (k: string) => {
+    const attrs = new Map<string, string>();
+    return {
+      dataset: { calNav: k },
+      setAttribute: (key: string, v: string) => attrs.set(key, v),
+      getAttribute: (key: string) => attrs.get(key) ?? null,
+    };
+  };
+  test("syncNavNames rewrites both buttons' aria-label and data-tip for the view", () => {
+    const prev = fakeNavBtn("prev"), next = fakeNavBtn("next");
+    const fakeRoot = { querySelectorAll: () => [prev, next] };
+    const syncNavNames = new Function("root", `${body}; return syncNavNames;`)(fakeRoot) as
+      (m: string) => void;
+    syncNavNames("week");
+    expect(prev.getAttribute("aria-label")).toBe("Previous week");
+    expect(prev.getAttribute("data-tip")).toBe("Previous week");
+    expect(next.getAttribute("aria-label")).toBe("Next week");
+    expect(next.getAttribute("data-tip")).toBe("Next week");
+    syncNavNames("day");
+    expect(prev.getAttribute("aria-label")).toBe("Previous day");
+    expect(prev.getAttribute("data-tip")).toBe("Previous day");
+    expect(next.getAttribute("aria-label")).toBe("Next day");
+    expect(next.getAttribute("data-tip")).toBe("Next day");
   });
   test("setMode re-syncs the nav names on a view switch", () => {
     const setModeSrc = src.slice(src.indexOf("function setMode("), src.indexOf("var statsBtn"));
