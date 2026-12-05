@@ -112,7 +112,8 @@ export function todayEntriesCard(o: { bodyHtml?: string; listAttrs?: string }): 
  *  otherwise reads identically to a screen reader. The visible tooltip
  *  stays "Repeat" (the #1677 pattern: tip generic, label specific). */
 export function repeatEntryForm(o: { description: string; projectId?: number | string | null }): string {
-  const label = o.description ? `Repeat entry, ${o.description}` : "Repeat entry";
+  const named = o.description.trim();
+  const label = named ? `Repeat entry, ${named}` : "Repeat entry";
   return `<form class="ui-repeat-form" hx-post="/timer/start" hx-target="#timer-card" hx-swap="outerHTML swap:200ms">
           <input type="hidden" name="description" value="${esc(o.description)}">
           <input type="hidden" name="project_id" value="${esc(o.projectId == null ? "" : String(o.projectId))}">

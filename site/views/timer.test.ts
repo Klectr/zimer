@@ -202,6 +202,11 @@ describe("repeat entry (#473)", () => {
     expect(html).toContain('aria-label="Repeat entry"');
     expect(html).not.toContain('aria-label="Repeat entry,');
   });
+  test("repeat button keeps the plain name for a whitespace-only description (#1681)", () => {
+    const html = row({ ...finished, description: "   " }, true);
+    expect(html).toContain('aria-label="Repeat entry"');
+    expect(html).not.toContain('aria-label="Repeat entry,');
+  });
   test("repeat label escapes a hostile description (#1681)", () => {
     const html = row({ ...finished, description: `Bob's "big" call` }, true);
     expect(html).toContain('aria-label="Repeat entry, Bob&#39;s &quot;big&quot; call"');
