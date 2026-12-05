@@ -288,6 +288,69 @@ describe("popReturnTarget (calendar.js, #1620)", async () => {
   });
 });
 
+/** #1669: the stats button's aria-label starts as "Show stats"; while the
+ *  popover is open the button hides it, so setPop must flip the label to
+ *  "Hide stats" in step with aria-expanded (the night folds already flip
+ *  theirs, #1624/#1665). Buttons without a Show…/Hide… label (the Key
+ *  button's name is its visible text) stay untouched. */
+describe("setPop stats label (calendar.js, #1669)", async () => {
+  const src = await Bun.file("site/static/calendar.js").text();
+  const start = src.indexOf("function setPop("), end = src.indexOf("/* #1620:");
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  const body = src.slice(start, end);
+  const setPop = new Function(`${body}; return setPop;`)() as
+    (pop: unknown, btn: unknown, open: boolean) => void;
+  const fakeBtn = (label: string | null) => {
+    const attrs = new Map<string, string>();
+    if (label !== null) attrs.set("aria-label", label);
+    return {
+      setAttribute: (k: string, v: string) => attrs.set(k, v),
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+    };
+  };
+  const fakePop = () => ({ hidden: true });
+  test("opening the stats pop flips its label to Hide stats", () => {
+    const btn = fakeBtn("Show stats"), pop = fakePop();
+    setPop(pop, btn, true);
+    expect(pop.hidden).toBe(false);
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+    expect(btn.getAttribute("aria-label")).toBe("Hide stats");
+  });
+  test("closing the stats pop restores Show stats", () => {
+    const btn = fakeBtn("Hide stats"), pop = fakePop();
+    pop.hidden = false;
+    setPop(pop, btn, false);
+    expect(pop.hidden).toBe(true);
+    expect(btn.getAttribute("aria-expanded")).toBe("false");
+    expect(btn.getAttribute("aria-label")).toBe("Show stats");
+  });
+  test("a button with no Show/Hide aria-label keeps its name", () => {
+    const btn = fakeBtn(null), pop = fakePop();
+    setPop(pop, btn, true);
+    expect(btn.getAttribute("aria-label")).toBeNull();
+    expect(btn.getAttribute("aria-expanded")).toBe("true");
+  });
+  test("repeated calls in the same state never strand the label", () => {
+    const btn = fakeBtn("Show stats"), pop = fakePop();
+    setPop(pop, btn, false);
+    setPop(pop, btn, false);
+    expect(btn.getAttribute("aria-label")).toBe("Show stats");
+    setPop(pop, btn, true);
+    setPop(pop, btn, true);
+    expect(btn.getAttribute("aria-label")).toBe("Hide stats");
+    setPop(pop, btn, false);
+    expect(btn.getAttribute("aria-label")).toBe("Show stats");
+  });
+  test("the real stats button renders with the Show stats label setPop flips", () => {
+    const { views } = setup();
+    const html = views.calendarPage();
+    const tag = html.match(/<button[^>]*id="cal-stats-btn"[^>]*>/)![0];
+    expect(tag).toContain('aria-label="Show stats"');
+    expect(tag).toContain('aria-expanded="false"');
+  });
+});
+
 /** #1628: the calendar's keys (arrows step the view / move cards, Escape
  *  closes the popovers) must not act behind another open modal — the nav
  *  drawer, the tkConfirm dialog, or the entry/client dialogs. #1611 fixed

@@ -233,7 +233,16 @@
 
   var statsBtn = document.getElementById("cal-stats-btn"), statsPop = document.getElementById("cal-stats-pop");
   var keyBtn = document.getElementById("cal-key-btn"), keyPop = document.getElementById("cal-key-pop");
-  function setPop(pop, btn, open) { if (!pop) return; pop.hidden = !open; btn.setAttribute("aria-expanded", String(open)); }
+  /* #1669: a Show… aria-label flips to Hide… while its pop is open, so the
+     button's name matches what clicking it will do (the stats button). */
+  function setPop(pop, btn, open) {
+    if (!pop) return;
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+    var label = btn.getAttribute("aria-label");
+    if (label && label.indexOf("Show ") === 0 && open) btn.setAttribute("aria-label", "Hide " + label.slice(5));
+    else if (label && label.indexOf("Hide ") === 0 && !open) btn.setAttribute("aria-label", "Show " + label.slice(5));
+  }
   /* #1620: on Escape, focus inside a popover returns to that popover's
      button — hiding the popover would otherwise drop it to <body>. */
   function popReturnTarget(active, sPop, kPop, sBtn, kBtn) {
