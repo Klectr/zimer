@@ -5,7 +5,7 @@
 import { entryDay } from "../lib/wall.ts";
 import { INVOICE_ZONE } from "../lib/domain.ts";
 import type { Database, Statement } from "bun:sqlite";
-import { addDays, daysBetween, durationSeconds, esc, fmtDur, isFixedItem, money, round2, shortDateRange, shortDateRangeYear, shortYmd, clientTermsDescription, termsDays, termsKey, todayStr, utcWeekday } from "../lib/format.ts";
+import { addDays, daysBetween, durationSeconds, esc, fmtDur, isFixedItem, money, round2, shortDateRange, shortDateRangeYear, shortYmd, clientTermsDescription, termsDays, termsKey, todayStr, utcWeekday, validYmd } from "../lib/format.ts";
 import { icon } from "../lib/icons.ts";
 import { staticUrl } from "../lib/static-assets.ts";
 import { getMeta } from "../db.ts";
@@ -259,8 +259,10 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
 
   /* Milestone 20: NewInvParams type lives in lib/types.ts. */
 
-  function defaultNewInvParams(): NewInvParams {
-    const t = todayStr();
+  function defaultNewInvParams(today?: string): NewInvParams {
+    /* #1658: the caller may pass the viewer's day (from the tk_tz cookie);
+       anything that is not a real day falls back to the server's day. */
+    const t = (today && validYmd(today)) || todayStr();
     /* #829: the prefilled due date follows the global payment terms (Net 30
        by default) — the hardcoded +15d contradicted the "due within N days"
        terms text the zinvoices print. Mirrors the data-terms-days derivation
