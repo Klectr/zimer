@@ -68,11 +68,11 @@ export interface WebTenant {
   themeSectionHtml: () => string; /* #884 */
   themeDotsHtml: () => string;
   appearanceControlHtml: () => string; /* light mode */
-  invoicesPage: (selected: (Invoice & { items: InvoiceItem[] }) | null, origin: string) => string;
+  invoicesPage: (selected: (Invoice & { items: InvoiceItem[] }) | null, origin: string, filters?: { status?: string; q?: string }, tz?: string | null) => string;
   invoiceNewPage: (p: any, preview?: any) => string;
   defaultNewInvParams: (today?: string) => any;
   invoiceStep2: (p: any, preview?: any) => string;
-  invoiceDetailBody: (inv: Invoice & { items: InvoiceItem[] }, origin: string) => string;
+  invoiceDetailBody: (inv: Invoice & { items: InvoiceItem[] }, origin: string, tz?: string | null) => string;
   invoiceListOob: (selectedId: number) => string; /* #364 */
   invoiceListRegion: (filters?: { status?: string; q?: string }) => string;
   invoiceDoc: (inv: Invoice & { items: InvoiceItem[] }) => string;
@@ -1241,7 +1241,7 @@ export function createWebRouter(deps: WebDeps) {
             if (!inv) return new Response("Zinvoice not found.", { status: 404 });
             /* #364: the OOB list carries the selected row — the pushed-URL
                history snapshot then restores the right selection on back. */
-            return html(invoiceDetailBody(inv, shareOrigin(req)) + invoiceListOob(inv.id), 200,
+            return html(invoiceDetailBody(inv, shareOrigin(req), tzFromCookie(req)) + invoiceListOob(inv.id), 200,
               { "HX-Push-Url": `/invoices?invoice=${inv.id}` });
           }
           const selected = selId ? getInvoice(selId) : null;
@@ -1249,7 +1249,7 @@ export function createWebRouter(deps: WebDeps) {
           /* Filter chips and the search field swap the list region in place;
              a full page load still gets the shell. */
           if (isHtmx(req) && !selected) return html(invoiceListRegion(filters));
-          return html(invoicesPage(selected, shareOrigin(req), filters));
+          return html(invoicesPage(selected, shareOrigin(req), filters, tzFromCookie(req)));
         }
         if (path === "/invoices/new" && method === "GET") {
           const sp = new URL(req.url).searchParams;
@@ -1517,14 +1517,14 @@ export function createWebRouter(deps: WebDeps) {
              link now. A Stripe failure never blocks the status transition; the
              detail page offers a retry. */
           if (want === "sent" && stripeConfigured()) { await stripeLinkFor(inv!.id); }
-          if (isHtmx(req)) { const full = getInvoice(inv!.id); if (full) return html(invoiceDetailBody(full, shareOrigin(req)) + invoiceListOob(full.id)); } // #71, #364: +OOB list refresh
+          if (isHtmx(req)) { const full = getInvoice(inv!.id); if (full) return html(invoiceDetailBody(full, shareOrigin(req), tzFromCookie(req)) + invoiceListOob(full.id)); } // #71, #364: +OOB list refresh
           return new Response(null, { status: 302, headers: { Location: `/invoices?invoice=${inv!.id}` } });
         }
         m = path.match(/^\/invoices\/(\d+)\/stripe-link$/);
         if (m && method === "POST") {
           const r = await stripeLinkFor(Number(m[1]));
           if (r.url) {
-            if (isHtmx(req)) { const full = getInvoice(Number(m[1])); if (full) return html(invoiceDetailBody(full, shareOrigin(req))); } // #71
+            if (isHtmx(req)) { const full = getInvoice(Number(m[1])); if (full) return html(invoiceDetailBody(full, shareOrigin(req), tzFromCookie(req))); } // #71
             return new Response(null, { status: 302, headers: { Location: `/invoices?invoice=${m[1]}` } });
           }
           return new Response(r.error || "Stripe error", { status: r.status || 500 });
@@ -1587,7 +1587,7 @@ export function createWebRouter(deps: WebDeps) {
           if (!qInvoice.get(Number(m[1]))) return new Response("Invoice not found.", { status: 404, headers: { "HX-Trigger": JSON.stringify({ "tk-toast": "That invoice no longer exists" }) } });
           mintPublicToken(Number(m[1]));
           freezeInvoiceSnapshots(Number(m[1]), shareOrigin(req)); /* #606: new token -> re-freeze */
-          if (isHtmx(req)) { const full = getInvoice(Number(m[1])); if (full) return html(invoiceDetailBody(full, shareOrigin(req))); } // #71
+          if (isHtmx(req)) { const full = getInvoice(Number(m[1])); if (full) return html(invoiceDetailBody(full, shareOrigin(req), tzFromCookie(req))); } // #71
           return new Response(null, { status: 302, headers: { Location: `/invoices?invoice=${m[1]}` } });
         }
         m = path.match(/^\/invoices\/(\d+)\/public-token\/revoke$/);
@@ -1595,7 +1595,7 @@ export function createWebRouter(deps: WebDeps) {
           if (!qInvoice.get(Number(m[1]))) return new Response("Invoice not found.", { status: 404, headers: { "HX-Trigger": JSON.stringify({ "tk-toast": "That invoice no longer exists" }) } });
           db.query("UPDATE invoices SET public_token = NULL WHERE id = ?").run(Number(m[1]));
           freezeInvoiceSnapshots(Number(m[1]), shareOrigin(req)); /* #606: revoked link must leave the PDF */
-          if (isHtmx(req)) { const full = getInvoice(Number(m[1])); if (full) return html(invoiceDetailBody(full, shareOrigin(req))); } // #71
+          if (isHtmx(req)) { const full = getInvoice(Number(m[1])); if (full) return html(invoiceDetailBody(full, shareOrigin(req), tzFromCookie(req))); } // #71
           return new Response(null, { status: 302, headers: { Location: `/invoices?invoice=${m[1]}` } });
         }
         m = path.match(/^\/invoices\/(\d+)\/delete$/);
