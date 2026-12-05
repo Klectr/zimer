@@ -180,7 +180,7 @@ export function createManageViews(deps: ManageViewDeps) {
   function addClientCard(): string {
     return card({
       content:
-        `<h3 class="ui-block-title">Add a client</h3>` +
+        `<h2 class="ui-block-title">Add a client</h2>` +
         `<form method="post" action="/clients" id="client-add-form" class="manage-add-form">` +
         `<div class="manage-add-grow">${textField({ id: "mc-name", label: "Client name", name: "name", required: true, placeholder: "e.g. Harbor Dental" })}</div>` +
         `<div class="manage-add-email">${textField({ id: "mc-email", label: "Email", name: "email", type: "email", placeholder: "billing@client.example" })}</div>` +
