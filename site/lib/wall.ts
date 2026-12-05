@@ -60,6 +60,19 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const ymdOf = (p: { y: number; m: number; d: number }) => `${p.y >= 0 && p.y <= 9999 ? String(p.y).padStart(4, "0") : p.y}-${pad(p.m)}-${pad(p.d)}`;
 export const hmOf = (p: { hh: number; mm: number }) => `${pad(p.hh)}:${pad(p.mm)}`;
 
+/** #1658: the calendar day it is now in a zone (null: the server's day). */
+export function todayIn(tz: string | null, now: Date = new Date()): string {
+  return ymdOf(wallParts(now, tz));
+}
+
+/** #1658: the viewer's IANA zone, from the tk_tz cookie the layout script
+    sets. Null when absent or invalid — callers fall back to the server's day. */
+export function viewerTz(req: Request): string | null {
+  const m = (req.headers.get("cookie") || "").match(/(?:^|;\s*)tk_tz=([^;]+)/);
+  if (!m) return null;
+  try { return validTz(decodeURIComponent(m[1]!)); } catch { return null; }
+}
+
 /** The zone an entry is shown in: its own, else the viewer's (legacy rows). */
 export function entryZone(e: { tz?: string | null }, viewerTz: string | null): string | null {
   return validTz(e.tz) ?? viewerTz;

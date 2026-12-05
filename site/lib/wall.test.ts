@@ -8,7 +8,7 @@ import { createDb } from "../db.ts";
 import { createDomain } from "./domain.ts";
 import { createCalendarViews, dayIndex } from "../views/calendar.ts";
 import { createTimerViews } from "../views/timer.ts";
-import { bareWallToIso, entryDay, onWallDays, validTz, wallDayParam, wallParts, wallToIso, widenedWindow, ymdOf } from "./wall.ts";
+import { bareWallToIso, entryDay, onWallDays, todayIn, validTz, viewerTz, wallDayParam, wallParts, wallToIso, widenedWindow, ymdOf } from "./wall.ts";
 
 describe("wall-time helpers", () => {
   test("a wall time resolves with the offset of its own date, across DST", () => {
@@ -191,5 +191,21 @@ describe("invoicing by wall day (#1081)", () => {
     const domain = createDomain({ db, qInvoice: bundle.qInvoice, qInvoiceItems: bundle.qInvoiceItems, TOKEN: "t" } as any);
     expect(domain.unbilledEntries(1, "2026-09-01", "2026-09-30")).toEqual([]);
     expect(domain.unbilledEntries(1, "2026-10-01", "2026-10-31").length).toBe(1);
+  });
+});
+
+describe("viewer day (#1658)", () => {
+  const at = new Date("2026-12-05T01:14:00Z"); /* 7:14 PM Dec 4 in Chicago */
+  test("todayIn is the calendar day in that zone", () => {
+    expect(todayIn("America/Chicago", at)).toBe("2026-12-04");
+    expect(todayIn("UTC", at)).toBe("2026-12-05");
+    expect(todayIn("Pacific/Kiritimati", at)).toBe("2026-12-05");
+  });
+  test("viewerTz reads a valid tk_tz cookie and ignores bad ones", () => {
+    const req = (c?: string) => new Request("http://x/", c ? { headers: { cookie: c } } : {});
+    expect(viewerTz(req("tk=abc; tk_tz=America%2FChicago"))).toBe("America/Chicago");
+    expect(viewerTz(req("tk_tz=Not/AZone"))).toBeNull();
+    expect(viewerTz(req("tk_tz=%E0%A4%A"))).toBeNull();
+    expect(viewerTz(req())).toBeNull();
   });
 });

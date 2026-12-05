@@ -1,7 +1,7 @@
 /** #630: client settings modal — GET/POST /clients/:id/settings (name +
  * contact details). Wires the real web router with stub deps (plus the real
  * manage views so the settings form fragment is exercised). */
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -2562,5 +2562,35 @@ describe("entries CSV export range validation (#1507)", () => {
     const all = await (await getCsv(handleWeb, "")).text();
     expect(all).toContain("in week");
     expect(all).toContain("next week");
+  });
+});
+
+describe("new Zinvoice uses the viewer's day (#1658)", () => {
+  /* 01:14 UTC Dec 5 is 7:14 PM Dec 4 in Chicago and 3:14 PM Dec 5 in
+     Kiritimati — whatever zone the test machine runs in, one of the two
+     differs from its own day. */
+  const page = async (handleWeb: any, tz: string) => {
+    const req = new Request("http://x/invoices/new", { headers: { cookie: `tk_tz=${encodeURIComponent(tz)}` } });
+    return (await handleWeb(req, new URL(req.url), "/invoices/new", "GET"))!.text();
+  };
+  test("issue date and period follow the tk_tz cookie", async () => {
+    setSystemTime(new Date("2026-12-05T01:14:00Z"));
+    try {
+      const { handleWeb } = setupSend();
+      const chi = await page(handleWeb, "America/Chicago");
+      expect(chi).toContain('name="issue_date" value="2026-12-04"');
+      expect(chi).toContain('name="to" value="2026-12-05"'); /* default To is the day after */
+      const kir = await page(handleWeb, "Pacific/Kiritimati");
+      expect(kir).toContain('name="issue_date" value="2026-12-05"');
+    } finally { setSystemTime(); }
+  });
+  test("the rest range ends on the viewer's day", async () => {
+    setSystemTime(new Date("2026-12-05T01:14:00Z"));
+    try {
+      const { handleWeb } = setupSend();
+      const req = new Request("http://x/partial/invoice-rest?client_id=1", { headers: { cookie: "tk_tz=America%2FChicago", "HX-Request": "true" } });
+      const body = await (await handleWeb(req, new URL(req.url), "/partial/invoice-rest", "GET"))!.text();
+      expect(body).toContain('name="to" value="2026-12-04"');
+    } finally { setSystemTime(); }
   });
 });

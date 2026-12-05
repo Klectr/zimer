@@ -259,8 +259,9 @@ export function createInvoiceViews(deps: InvoiceViewDeps) {
 
   /* Milestone 20: NewInvParams type lives in lib/types.ts. */
 
-  function defaultNewInvParams(): NewInvParams {
-    const t = todayStr();
+  /** #1658: `today` is the viewer's day (their zone); the server's by default. */
+  function defaultNewInvParams(today?: string): NewInvParams {
+    const t = today ?? todayStr();
     /* #829: the prefilled due date follows the global payment terms (Net 30
        by default) — the hardcoded +15d contradicted the "due within N days"
        terms text the zinvoices print. Mirrors the data-terms-days derivation

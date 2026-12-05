@@ -3,7 +3,7 @@
  *  invoices, CSV export, backup, demo data).
  *  Returns null when nothing matched so the caller can fall through. */
 
-import { entryDay, entryZone, hmOf, onWallDays, validTz, wallDayParam, wallParts, widenedWindow, ymdOf, type WallDay } from "../lib/wall.ts";
+import { entryDay, entryZone, hmOf, onWallDays, todayIn, validTz, viewerTz, wallDayParam, wallParts, widenedWindow, ymdOf, type WallDay } from "../lib/wall.ts";
 import { INVOICE_ZONE } from "../lib/domain.ts";
 import { join, normalize, sep } from "node:path";
 import type { Database, Statement } from "bun:sqlite";
@@ -70,7 +70,7 @@ export interface WebTenant {
   appearanceControlHtml: () => string; /* light mode */
   invoicesPage: (selected: (Invoice & { items: InvoiceItem[] }) | null, origin: string) => string;
   invoiceNewPage: (p: any, preview?: any) => string;
-  defaultNewInvParams: () => any;
+  defaultNewInvParams: (today?: string) => any;
   invoiceStep2: (p: any, preview?: any) => string;
   invoiceDetailBody: (inv: Invoice & { items: InvoiceItem[] }, origin: string) => string;
   invoiceListOob: (selectedId: number) => string; /* #364 */
@@ -531,8 +531,8 @@ export function createWebRouter(deps: WebDeps) {
           /* #1048: the "invoice the rest" To date — the latest of today, the
              client's latest unbilled day, and From itself, so the range never
              inverts and always covers future-dated unbilled entries. */
-          function restRangeTo(clientId: number, from: string): string {
-            let to = todayStr();
+          function restRangeTo(clientId: number, from: string, today: string = todayStr()): string {
+            let to = today; /* #1658: the viewer's day */
             if (from > to) to = from;
             /* #1081: the client's latest unbilled wall day. */
             const rows = db.query(
@@ -585,12 +585,13 @@ export function createWebRouter(deps: WebDeps) {
              unbilled entry, else the default range). */
           if (path === "/partial/invoice-rest" && method === "GET") {
             const cid = url.searchParams.get("client_id") || "";
-            let from = defaultNewInvParams().from;
-            let to = todayStr();
+            const today = todayIn(viewerTz(req)); /* #1658 */
+            let from = defaultNewInvParams(today).from;
+            let to = today;
             if (/^\d+$/.test(cid)) {
               const restFrom = clientRestFrom(Number(cid));
               if (restFrom) from = restFrom;
-              to = restRangeTo(Number(cid), from);
+              to = restRangeTo(Number(cid), from, today);
             } else if (from > to) {
               to = from;
             }
@@ -1176,8 +1177,8 @@ export function createWebRouter(deps: WebDeps) {
            client and fills the range from the day after its last invoice through-date
            (or its earliest unbilled entry) through its latest unbilled
            day — never before today and never before From (#1048). */
-        function prefillNewInvoice(sp: URLSearchParams): { p: any; preview?: any } {
-          const p: any = defaultNewInvParams();
+        function prefillNewInvoice(sp: URLSearchParams, today: string): { p: any; preview?: any } {
+          const p: any = defaultNewInvParams(today); /* #1658: the viewer's day */
           /* #1510: real calendar dates only — a shape-only check let
              2026-02-30 render verbatim and roll over in addDays; a
              single-day range (from == to) is valid, as in preview/create. */
@@ -1215,7 +1216,7 @@ export function createWebRouter(deps: WebDeps) {
               p.client_id = String(c.id);
               const restFrom = clientRestFrom(Number(c.id));
               if (restFrom) p.from = restFrom;
-              p.to = restRangeTo(Number(c.id), p.from);
+              p.to = restRangeTo(Number(c.id), p.from, today);
               if (c.rate !== null && c.rate !== "") p.rate = String(c.rate);
               const days = termsDays(termsKey(c.payment_terms, getMeta(db, "business_payment_terms")));
               if (days !== null) p.due_date = addDays(p.issue_date, days);
@@ -1249,7 +1250,7 @@ export function createWebRouter(deps: WebDeps) {
         }
         if (path === "/invoices/new" && method === "GET") {
           const sp = new URL(req.url).searchParams;
-          const { p, preview } = prefillNewInvoice(sp);
+          const { p, preview } = prefillNewInvoice(sp, todayIn(viewerTz(req)));
           return html(invoiceNewPage(p, preview));
         }
         if (path === "/invoices/preview" && method === "POST") {
@@ -1260,7 +1261,7 @@ export function createWebRouter(deps: WebDeps) {
             to: String(form.get("to") || ""),
             rate: String(form.get("rate") || ""),
             number: String(form.get("number") || nextInvoiceNumber()),
-            issue_date: String(form.get("issue_date") || todayStr()),
+            issue_date: String(form.get("issue_date") || clientDay(form.get("client_day")) || todayIn(viewerTz(req))), /* #1658 */
             due_date: String(form.get("due_date") || ""),
             tax_rate: String(form.get("tax_rate") || "0"),
             notes: String(form.get("notes") || ""),
@@ -1333,7 +1334,7 @@ export function createWebRouter(deps: WebDeps) {
              due_date must be a real calendar day; verbatim garbage would
              feed ordering, overdue math, the PDF and the CSV export.
              Absent issue_date defaults to today; absent due_date stays null. */
-          const issueDate = form.get("issue_date") ? validYmd(form.get("issue_date")) : todayStr();
+          const issueDate = form.get("issue_date") ? validYmd(form.get("issue_date")) : (clientDay(form.get("client_day")) ?? todayIn(viewerTz(req))); /* #1658 */
           if (!issueDate)
             return new Response("Issue date must be a valid date (YYYY-MM-DD).", { status: 400 });
           const dueDate = form.get("due_date") ? validYmd(form.get("due_date")) : null;
