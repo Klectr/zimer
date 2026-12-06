@@ -68,6 +68,28 @@ describe("wizard line inputs name their line (#1679)", () => {
   });
 });
 
+describe("wizard line names follow the description (#1686)", () => {
+  test("the script syncs a row's labels from its description", () => {
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("function syncLineLabels(tr)");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("'Include '+desc");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("'Item description for '+desc");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("'Hours for '+desc");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("'Rate for '+desc");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("'Charge description for '+desc");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("'Charge amount for '+desc");
+  });
+
+  test("a blank description falls back to the generic names", () => {
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("desc?'Include '+desc:(fixed?'Include charge':'Include line item')");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("desc?'Hours for '+desc:'Hours'");
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("desc?'Charge amount for '+desc:'Charge amount'");
+  });
+
+  test("description edits trigger the sync", () => {
+    expect(ZINVOICE_WIZARD_SCRIPT).toContain("if(t.name&&/_desc$/.test(t.name)) syncLineLabels(t.closest('tr'));");
+  });
+});
+
 /* The script used to live in a TS template literal where "\B" and "\d" lost
    their backslash, shipping /B(?=(d{3})+(?!d))/ — no thousands separators
    in the live preview. Pin the real regex. */

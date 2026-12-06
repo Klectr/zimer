@@ -335,9 +335,27 @@ export const ZINVOICE_WIZARD_SCRIPT = `<script>(function(){
             recompute();
           }
         });
+        function syncLineLabels(tr){
+          if(!tr) return;
+          var descEl=tr.querySelector('input[name$="_desc"]');
+          if(!descEl) return;
+          var desc=descEl.value.trim();
+          var fixed=!!tr.querySelector('input[name$="_amount"]');
+          var set=function(el,label){ if(el) el.setAttribute('aria-label',label); };
+          set(tr.querySelector('input[type="checkbox"]'),desc?'Include '+desc:(fixed?'Include charge':'Include line item'));
+          if(fixed){
+            set(descEl,desc?'Charge description for '+desc:'Charge description');
+            set(tr.querySelector('input[name$="_amount"]'),desc?'Charge amount for '+desc:'Charge amount');
+          } else {
+            set(descEl,desc?'Item description for '+desc:'Item description');
+            set(tr.querySelector('input[name$="_hours"]'),desc?'Hours for '+desc:'Hours');
+            set(tr.querySelector('input[name$="_rate"]'),desc?'Rate for '+desc:'Rate');
+          }
+        }
         form.addEventListener('input',function(ev){
           var t=ev.target;
           if(!t||!t.closest) return;
+          if(t.name&&/_desc$/.test(t.name)) syncLineLabels(t.closest('tr'));
           if(t.closest('#invoice-step2')||t.id==='inv-tax') recompute();
         });
         document.addEventListener('click',function(ev){
