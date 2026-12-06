@@ -57,6 +57,29 @@ describe("Day timeline chunks (/partial/cal/days)", () => {
     for (const b of btns) expect(b).toContain('aria-expanded="true"');
   });
 
+  test("each night toggle and fold names the night by the day it follows (#1688)", () => {
+    const { views } = setup();
+    const html = views.calDays("2026-09-20", 3, CHI)!;
+    const togs = html.match(/<button[^>]*class="tl-night-toggle"[^>]*>/g) ?? [];
+    expect(togs.length).toBe(3);
+    expect(togs[0]).toContain('aria-label="Open night after Sunday, September 20, 8 PM to 6 AM"');
+    expect(togs[1]).toContain('aria-label="Open night after Monday, September 21,');
+    expect(togs[2]).toContain('aria-label="Open night after Tuesday, September 22,');
+    const folds = html.match(/<button[^>]*class="tl-night-fold"[^>]*>/g) ?? [];
+    expect(folds.length).toBe(3);
+    expect(folds[0]).toContain('aria-label="Fold night after Sunday, September 20, 8 PM to 6 AM"');
+    expect(folds[1]).toContain('aria-label="Fold night after Monday, September 21,');
+    expect(folds[2]).toContain('aria-label="Fold night after Tuesday, September 22,');
+  });
+
+  test("a night toggle with logged work keeps its count after the day name (#1688)", () => {
+    const { add, views } = setup();
+    add("2026-09-21T23:30:00.000Z", "2026-09-22T02:45:00.000Z"); /* 6:30–9:45 PM CDT, crosses sundown */
+    const html = views.calDays("2026-09-21", 1, CHI)!;
+    const [tog] = html.match(/<button[^>]*class="tl-night-toggle"[^>]*>/g) ?? [];
+    expect(tog).toContain('aria-label="Open night after Monday, September 21, 8 PM to 6 AM, 1 logged"');
+  });
+
   test("rejects a bad date or a chunk outside 1–31 days", () => {
     const { views } = setup();
     expect(views.calDays("2026-02-30", 7, CHI)).toBeNull();

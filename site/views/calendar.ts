@@ -322,9 +322,9 @@ export function createCalendarViews(deps: CalendarViewDeps) {
       const dots = nightSpans.map((s) => `<i class="tl-dot" style="--entry:${esc(schemeColor(s.e.client_color) ?? "var(--color-text-tertiary)")}"></i>`).join("");
       const range = `${clock12(SUNDOWN)} to ${clock12(SUNUP)}`;
       out += `<div class="tl-night${nightSpans.length ? " has-items" : ""}" data-after="${day}">` +
-        `<button type="button" class="tl-night-toggle" aria-expanded="false" data-tip="Night · ${clock12(SUNDOWN)}–${clock12(SUNUP)}${nightSpans.length ? ` · ${nightSpans.length} logged` : ""}" aria-label="Open night, ${range}${nightSpans.length ? `, ${nightSpans.length} logged` : ""}">${icon("moon")}${dots ? `<span class="tl-dots">${dots}</span>` : ""}</button>` +
+        `<button type="button" class="tl-night-toggle" aria-expanded="false" data-tip="Night · ${clock12(SUNDOWN)}–${clock12(SUNUP)}${nightSpans.length ? ` · ${nightSpans.length} logged` : ""}" aria-label="Open night after ${esc(dayName(day, today))}, ${range}${nightSpans.length ? `, ${nightSpans.length} logged` : ""}">${icon("moon")}${dots ? `<span class="tl-dots">${dots}</span>` : ""}</button>` +
         `<div class="tl-night-body" style="width:${(NIGHT_SPAN / 60) * TL_HOUR_PX}px">` +
-        `<button type="button" class="tl-night-fold" aria-expanded="true" data-tip="Fold night" aria-label="Fold night, ${range}"><span class="tl-day-head"><span class="tl-day-name">${icon("moon")} Night</span><span class="muted tiny tl-fold-hint">Click to fold</span></span><span class="tl-hours">${hours(SUNDOWN, NIGHT_SPAN, 60, "across")}</span></button>` +
+        `<button type="button" class="tl-night-fold" aria-expanded="true" data-tip="Fold night" aria-label="Fold night after ${esc(dayName(day, today))}, ${range}"><span class="tl-day-head"><span class="tl-day-name">${icon("moon")} Night</span><span class="muted tiny tl-fold-hint">Click to fold</span></span><span class="tl-hours">${hours(SUNDOWN, NIGHT_SPAN, 60, "across")}</span></button>` +
         lane(spans, nt0, NIGHT_SPAN, "across") +
         `</div></div>`;
     }
